@@ -29,6 +29,38 @@ which gives SHA-256
 `70304d40d44bef8f761f33ca943b27cbfc4e922689147d18eb6738339f1d16b8`. The colours
 come from the active NIRUX theme at run time.
 
+## The Jussi Björling portrait (`layout = "jussi"`)
+
+The `jussi` layout shows a halftone conversion of a portrait of Jussi
+Björling (1911 to 1960) singing at a vintage microphone.
+
+- Source: the wallpaper `wallpapers/nirux-wallpaper-jussi-4k.png` of the
+  NIRUX Jussi theme (`nirucon/nirux-theme-jussi`, theme Jussi Salvia
+  Nocturne), 3840x2160 pixels, SHA-256
+  `4e2aaf93c98a8f91a219a5524e4013798692feddf7eedb4d5b1851565b37f89f`.
+- Artwork by Nicklas Rudolfsson, the owner of NIRUX, used with permission
+  for NIRUX.
+- It is a tribute. The layout's text RADIOTJÄNST is period flavour only:
+  no logo of Sveriges Radio or any other company is drawn, and nothing in
+  the layout claims to be official or connected to the Björling estate.
+
+Only the converted picture is in this repository: `assets/jussi.bin`, a
+240x176 brightness map (one byte a sample, 42,240 bytes) of the head, the
+shoulders and the microphone, made offline and reproducibly with
+
+```sh
+python3 -I tools/jussi-picture.py nirux-wallpaper-jussi-4k.png assets/jussi.bin
+```
+
+which gives SHA-256
+`47d6ab8f0bf579c8d2c726cce6e0152ce9d981dcc715277b4ba43e5b9d438c09`. The 4K
+wallpaper is not in this repository. The halftone and its colours are made
+by NIRULOCK at run time from the active NIRUX theme.
+
+The radio, the dial with its stations and the magic eye are drawn by code
+at run time (`src/jussi.rs`), original work for NIRULOCK, MIT like this
+program; they are not a copy of any particular model or brand.
+
 ## The pixel font
 
 NIRUSID's 8x8 font (`src/pixfont.rs`), drawn for NIRUSID, MIT like this

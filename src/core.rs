@@ -217,6 +217,61 @@ impl TextRenderer {
         Ok(())
     }
 
+    /// Blend `text` into an RGB picture (`w` pixels wide, row by row) over
+    /// what is already there, pen from `left`, baseline at `baseline`, with
+    /// `alpha` (0..1) of `fg`. `spacing` pixels go between letters. Pixels
+    /// outside the picture are skipped. Returns the pen after the text.
+    #[allow(clippy::too_many_arguments)]
+    pub fn blend_into(
+        &mut self,
+        px: &mut [u32],
+        w: i32,
+        left: f32,
+        baseline: i32,
+        text: &str,
+        fg: u32,
+        alpha: f32,
+        spacing: f32,
+    ) -> f32 {
+        let h = if w > 0 { px.len() as i32 / w } else { 0 };
+        let mut pen = left;
+        for (k, (ch, offset)) in self.pens(text).into_iter().enumerate() {
+            let mask = self.mask(ch);
+            let x0 = (left + offset as f32 + k as f32 * spacing).round() as i32 + i32::from(mask.x);
+            let y0 = baseline + i32::from(mask.y);
+            for my in 0..i32::from(mask.height) {
+                let y = y0 + my;
+                if y < 0 || y >= h {
+                    continue;
+                }
+                for mx in 0..i32::from(mask.width) {
+                    let x = x0 + mx;
+                    if x < 0 || x >= w {
+                        continue;
+                    }
+                    let a = mask.coverage[(my * i32::from(mask.width) + mx) as usize];
+                    if a == 0 {
+                        continue;
+                    }
+                    let at = (y * w + x) as usize;
+                    px[at] = crate::demo::mix(px[at], fg, f32::from(a) / 255.0 * alpha);
+                }
+            }
+            pen = left + offset as f32 + k as f32 * spacing;
+        }
+        if let Some(last) = text.chars().last() {
+            let scaled = self.font.as_scaled(ab_glyph::PxScale::from(self.size));
+            pen += scaled.h_advance(self.font.glyph_id(last)) + spacing;
+        }
+        pen
+    }
+
+    /// The width of `text` with `spacing` pixels between letters.
+    pub fn spaced_width(&self, text: &str, spacing: f32) -> f32 {
+        let n = text.chars().count();
+        f32::from(self.width(text)) + spacing * n.saturating_sub(1) as f32
+    }
+
     fn mask(&mut self, ch: char) -> Mask {
         if let Some(m) = self.masks.get(&ch) {
             return m.clone();

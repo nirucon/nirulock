@@ -26,6 +26,8 @@ pub enum Layout {
     Attract,
     /// A C64 loading screen of Erik Satie, with his Gymnopedie.
     Satie,
+    /// A 1950s radio broadcast: Jussi Björling, with O helga natt.
+    Jussi,
     /// NIRUX BBS: a dial-up bulletin board in ANSI art.
     Bbs,
     /// The NIRUX intrusion console: a retro hacker's terminal.
@@ -49,6 +51,7 @@ impl Layout {
                 | Self::Demo
                 | Self::Attract
                 | Self::Satie
+                | Self::Jussi
                 | Self::Bbs
                 | Self::Hacker
         )
@@ -63,6 +66,7 @@ impl Layout {
                 | Self::Demo
                 | Self::Attract
                 | Self::Satie
+                | Self::Jussi
                 | Self::Bbs
                 | Self::Hacker
         )
@@ -80,6 +84,7 @@ impl Layout {
             "demo" => Some(Self::Demo),
             "attract" => Some(Self::Attract),
             "satie" => Some(Self::Satie),
+            "jussi" => Some(Self::Jussi),
             "bbs" => Some(Self::Bbs),
             "hacker" => Some(Self::Hacker),
             _ => None,
@@ -98,6 +103,7 @@ impl Layout {
             Self::Demo => "demo",
             Self::Attract => "attract",
             Self::Satie => "satie",
+            Self::Jussi => "jussi",
             Self::Bbs => "bbs",
             Self::Hacker => "hacker",
         }
@@ -181,6 +187,7 @@ fn builtin_palette(name: &str) -> Option<palette::Palette> {
         "niru-noir" => (0xe5e5e5, 0xa8a8a8, 0x2a2a2d, 0x5a5a60),
         "niru-nord" => (0xeceff4, 0x9aa5b1, 0x3b4252, 0x88c0d0),
         "niru-satie" => (0xdedad4, 0x8f8b86, 0x2a2724, 0xb08d7d),
+        "niru-jussi-salvia-nocturne" => (0xe4ddc7, 0xa2aa94, 0x344438, 0xa8ba8c),
         "niru-carl-larsson" => (0x3b3228, 0x7d6f5f, 0xd8cdbb, 0xa63d2f),
         "niru-forest-vigil" => (0xd8ded2, 0x96a292, 0x2b362c, 0x8aa87e),
         "niru-blood-of-urdr" => (0xe8d6cf, 0xb09a92, 0x3a1d1b, 0xc96050),
@@ -435,7 +442,7 @@ impl Config {
         }
         if let Some(layout) = v.get("layout").and_then(|x| x.as_str()) {
             cfg.layout = Layout::parse(layout).ok_or_else(|| {
-                "layout must be ascii-cava, ascii, demo, attract, satie, bbs, hacker, cava, minimal, terminal, runic or corner"
+                "layout must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, cava, minimal, terminal, runic or corner"
                     .to_string()
             })?;
         }
@@ -659,6 +666,10 @@ mod tests {
         assert_eq!(Layout::parse("Satie"), Some(Layout::Satie));
         assert_eq!(Layout::Satie.as_str(), "satie");
         assert!(Layout::Satie.animates() && Layout::Satie.has_panel());
+        assert_eq!(Layout::parse(" Jussi "), Some(Layout::Jussi));
+        assert_eq!(Layout::Jussi.as_str(), "jussi");
+        assert!(Layout::Jussi.animates() && Layout::Jussi.has_panel());
+        assert!(!Layout::Jussi.is_ascii());
         assert_eq!(Layout::parse("BBS"), Some(Layout::Bbs));
         assert_eq!(Layout::Bbs.as_str(), "bbs");
         assert!(Layout::Bbs.animates() && Layout::Bbs.has_panel());
@@ -684,6 +695,7 @@ mod tests {
             err.contains("demo")
                 && err.contains("attract")
                 && err.contains("satie")
+                && err.contains("jussi")
                 && err.contains("bbs")
                 && err.contains("hacker"),
             "{err}"

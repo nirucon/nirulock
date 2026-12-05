@@ -280,6 +280,58 @@ instead of scanning the folder; the start gate, the lock reasons, Esc and
 the display-off stop work as for any pause music. Without it the folder
 plays as usual.
 
+## The jussi layout (`layout = "jussi"`)
+
+The scene is 1000x1010 units, drawn at `s` pixels a unit: the largest
+that fits 94 % of the monitor's width and, on the prompt monitor, the
+height above the prompt block, at most 1.35 (`jussi::arrange`). A monitor
+too small for 0.18 shows the prompt only.
+
+A cycle follows a fixed timeline (`jussi::look`), restarting every 300 s:
+the dial glass lights over the first 2.5 s of the lock (only the first
+cycle), the eye glows from 0.6 s; the needle (`jussi::needle`) moves from
+the left end (later cycles: from Stockholm) to 95 % of the scale between
+2.2 and 6.2 s, then back with a small decaying wobble and settles on
+Stockholm (52 %) at 11 s. A station comes in with a Gaussian strength over
+its place on the scale (`jussi::signal`); the eye's two shadows narrow
+with it, from 82 and 52 degrees to 6 and 3 when tuned, and the strip names
+the strongest station while it is above 0.35. The portrait comes in from
+3 to 18 s, one pixel row at a time from the top, with a bright scan line at
+its edge. Tuned, the beat flash (the demo layout's beat detector on the
+spectrum) narrows the shadows to 2 and 1 degrees and brightens the eye.
+In the warning state the eye opens to 120 and 90 degrees in the warning
+colour and flickers, and the dial glass dims and flickers. Reduced motion
+uses the tuned, loaded scene at all times and ignores the beat.
+
+The halftone: the brightness map (`assets/jussi.bin`, 240x176 bytes, see
+`docs/CREDITS.md`) is sampled bilinearly under the oval, given a little
+more contrast and a vignette into the frame, and split into five steps
+between six theme tones (dark ground, border to accent in two steps, the
+accent, accent to foreground, near white). On a 45 degree screen of cells
+about 7 units apart (at least 4 pixels), each pixel takes the lower tone,
+or the higher one inside a dot whose area is the step's remainder,
+antialiased at the dot's edge.
+
+Drawing: the cabinet, the frame, the caption and the knobs are drawn once
+into a still layer; the printed portrait and the lit dial glass into their
+own layers. A frame is kept per monitor with the look it shows
+(`Scene::update`): each tick computes the look (quantised: glass in 16
+steps, the eye's glow in 32 and its shadows in whole even degrees, the
+needle in 1/4096) and composes only the rectangles that differ: the whole
+glass while it lights, otherwise the band the needle left and entered, the
+eye, the strip when its text changes, the portrait rows between the old
+and new edge. Those are put with PutImage (at most 200 KB a request) and
+copied to the window. A full repaint (a key press) puts the kept frame
+again without composing. Moving parts run at the demo layout's frame rate;
+at rest the layout looks once a second and finds nothing to draw until the
+clock's minute or the tune changes. With the display off nothing is drawn.
+
+With `layout = "jussi"` and `~/.local/share/nirux/music/nirux-13-ohelganatt.ogg`
+present and playable, the music thread plays that one file again and again
+instead of scanning the folder, exactly as the satie layout does with the
+Gymnopedie; the start gate, the lock reasons, Esc and the display-off stop
+work as for any pause music. Without it the folder plays as usual.
+
 ## The bbs layout (`layout = "bbs"`)
 
 The screen is 80 columns by 30 rows of 8x16 character cells (a 640x480

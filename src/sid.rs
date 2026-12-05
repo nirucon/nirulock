@@ -504,6 +504,15 @@ pub mod tests {
             audio_tune_name(Path::new("nirux-12-gymnopedie.ogg"), &tagged),
             "Erik Satie - Gymnopedie No. 1"
         );
+        // And NIRUX's O helga natt, for the jussi layout, by Adolphe Adam.
+        let adam = Tags {
+            artist: Some("Adolphe Adam".into()),
+            title: Some("O helga natt".into()),
+        };
+        assert_eq!(
+            audio_tune_name(Path::new("/m/nirux-13-ohelganatt.ogg"), &adam),
+            "Adolphe Adam - O helga natt"
+        );
         assert_eq!(
             audio_tune_name(Path::new("nirux-3-the-long_night.ogg"), &none),
             "NIRUX - The Long Night"

@@ -28,7 +28,7 @@ unlocked screen.
   (`[SE] password:`) when more than one layout is configured.
 - Real XKB input via libxkbcommon (dead keys, AltGr, keypad, compose), loaded
   at run time with a built-in fallback.
-- Twelve layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `cava`, `minimal`, `terminal`, `runic` and `corner`.
+- Thirteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `cava`, `minimal`, `terminal`, `runic` and `corner`.
 - `visual = "auto"`: CAVA spectrum only while music plays, otherwise rotating
   quotes; CAVA and audio monitoring stop completely with the display off.
 - Password-length hiding with `prompt_echo = "pulse"`.
@@ -134,6 +134,7 @@ Choose one with `layout`:
 | `demo` | A Commodore 64 demo on every monitor: a big chunky NIRUX logo wobbling over moving raster bars and a starfield, and a sine scroller along the bottom with the time, the away time, the tune and a quote; the clock, prompt and away time in the calm black middle of the prompt monitor |
 | `attract` | An arcade cabinet in attract mode: NIRUX RAID, an original C64 style shoot 'em up, plays itself in a framed playfield (title, high scores, a game, GAME OVER, again); the clock, prompt and away time on black below it |
 | `satie` | A C64 tape loading screen: a portrait of Erik Satie loads cell by cell while loader stripes flicker in the border, then rests; NIRUX's Gymnopedie No. 1 plays as the pause music when installed; the prompt on black below |
+| `jussi` | A 1950s radio broadcast: a valve radio warms up, its needle sweeps the stations and settles on Stockholm while the green magic eye closes, and a portrait of Jussi Björling comes in line by line as a halftone print above it, then rests; NIRUX's O helga natt plays as the pause music when installed; the prompt on black below |
 | `bbs` | NIRUX BBS: the modem dials a bulletin board and its ANSI screen arrives at 14400 bps: an ANSI Yggdrasil, the NIRUX logo, the system box, a quote as the message of the day, the tune, and a `LOGIN:` and `PASSWORD:` prompt; a SID style modem handshake starts the pause music |
 | `hacker` | The NIRUX intrusion console, a hacker's terminal of the films left running: it boots fast (ICE, handshake, trace, hex dump, progress bars), then settles into panes: a hex dump, a trace across a wire-frame globe of the nine realms, a packet sniffer, a dot-matrix clock, a quote as the intercepted message of the day, a signal that follows the music, and `ENTER PASSPHRASE:`; ACCESS DENIED flashes with a glitch |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
@@ -270,6 +271,59 @@ shows the same picture. Only the rows that change are drawn, so the loaded
 picture costs next to nothing to keep: in Xvfb at 1920x1080 the lock used
 0.1 to 0.2 % of one core at rest, about 1 % while loading, and about 11 MB
 of memory. With the display off nothing is drawn.
+
+### The jussi layout
+
+![The jussi layout](docs/screenshots/jussi.png)
+
+`layout = "jussi"` is a 1950s radio broadcast, a tribute to Jussi Björling
+(1911-1960), made for the NIRUX Jussi theme (Jussi Salvia Nocturne). A
+valve radio of the fifties stands under an oval portrait like the ones on
+concert posters and in radio magazines of the time, with the caption JUSSI
+BJÖRLING 1911-1960.
+
+When the lock starts the radio warms up: the dial glass lights and the
+green magic eye, an EM34-style tuning tube, begins to glow. The needle
+sweeps across the long wave (LV: Luxembourg, Motala, Oslo) and medium wave
+(MV: Hilversum, Köpenhamn, Stockholm, Göteborg, Hörby) scales, the eye's
+shadow narrowing at each station, and settles on Stockholm. Meanwhile the
+portrait comes in line by line, like a picture over the wire, as a halftone
+print, and rests. Every five minutes the radio tunes in again. The text
+strip under the radio reads RADIOTJÄNST, the station while tuning, then the
+tune that plays (`Adolphe Adam - O helga natt`) or the away time, and the
+clock. RADIOTJÄNST is period flavour: no logo is drawn and nothing claims
+to be official.
+
+The portrait is the owner's own artwork of Jussi Björling (the Jussi
+theme's wallpaper, see [docs/CREDITS.md](docs/CREDITS.md)), converted
+offline by `tools/jussi-picture.py` to a 240x176 brightness map. At run
+time it becomes a halftone print on a 45 degree screen in six tones of the
+active theme, and the radio takes its colours from the theme too: the Jussi
+theme gives sage and cream, niru-satie sepia, niru-noir black and white.
+
+When NIRUX has installed its arrangement of O helga natt, Adolphe Adam's
+Cantique de Noël (`~/.local/share/nirux/music/nirux-13-ohelganatt.ogg`,
+NIRUDEMO 0.3.0 and later), it is the pause music of this layout, played on
+its own again and again; the usual `[pause_music]` rules decide whether
+music plays at all (by default for manual locks). Without it the layout
+plays the usual pause music. While music plays the magic eye closes a
+little further and glows on the beat.
+
+The clock, the password prompt, the away time, the keyboard layout, Caps
+Lock and failure messages sit on black below the radio in the theme font;
+a failed attempt makes the eye flicker open in the warning colour and the
+dial glass flicker, as when a station is lost. Every monitor shows the
+radio and the portrait. `[motion] reduced` shows the tuned radio and the
+whole portrait at once and keeps the eye still.
+
+Everything is drawn at the screen's own resolution with antialiased
+shapes (at most 1.35 pixels a unit of the 1000x1010 scene, so a 4K screen
+keeps a sane amount of memory). The still parts are drawn once per layout;
+then only what changes is put with PutImage: the band the needle moves in,
+the eye, the new rows of the portrait and the strip. In Xvfb at 1920x1080
+the lock used about 2 to 4 % of one core while the radio tunes in (the
+first 18 seconds), 0.05 to 0.2 % at rest, and about 17 MB of memory. With
+the display off nothing is drawn.
 
 ### The bbs layout
 
@@ -409,7 +463,7 @@ scale that fits each monitor (twice at 1920x1080), on every monitor.
 
 `visual` decides what the `cava` and `ascii-cava` layouts show where the
 spectrum is drawn (in `demo`, `auto` means quotes in the scroller and the
-beat flash while music plays, in `attract` and `satie` only the beat flash, in `bbs` the message of the day and the RD light on the beat, in `hacker` the message of the day and the analyser; `quotes` keeps the quotes and no flash,
+beat flash while music plays, in `attract` and `satie` only the beat flash, in `jussi` the magic eye on the beat, in `bbs` the message of the day and the RD light on the beat, in `hacker` the message of the day and the analyser; `quotes` keeps the quotes and no flash,
 `music` or `cava` the flash without quotes, `none` neither):
 
 | Value | Shows |
@@ -440,8 +494,9 @@ stream is present) and starts only if no other audio played in that time and
 the folder holds a tune it can play.
 
 The folder is `~/.local/share/nirux/music` by default, where NIRUX installs
-its own music: eleven original SID-style chiptunes (`nirux-1-ginnungagap.ogg`
-to `nirux-11-...ogg`). It may hold Commodore 64 `.sid` tunes, played by
+its own music: eleven original SID-style chiptunes and arrangements of
+Satie's Gymnopédie No. 1 and Adam's O helga natt (`nirux-1-ginnungagap.ogg`
+to `nirux-13-ohelganatt.ogg`). It may hold Commodore 64 `.sid` tunes, played by
 `sidplayfp`, and audio files (`.ogg`, `.oga`, `.opus`, `.flac`, `.wav`), played
 by the first of `pw-play`, `ffplay` and `mpv` that is installed, in any mix. To
 play your own SID collection instead, set `folder = "~/Music/SID"`; a whole
@@ -478,7 +533,7 @@ Settings live in `~/.config/niruui/lock.toml` (XDG respected); see
 [config.example.toml](config.example.toml).
 
 ```toml
-layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, bbs, hacker, cava, minimal, terminal, runic, corner
+layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, cava, minimal, terminal, runic, corner
 visualizer = true
 visual = "auto"            # auto, music, cava, quotes, none
 quotes = ["*"]             # collections by name; * and ? patterns

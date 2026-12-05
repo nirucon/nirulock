@@ -3,6 +3,49 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.35.0 (2026-12-05)
+
+### Added
+
+- **`layout = "jussi"`, a 1950s radio broadcast**, a tribute to Jussi
+  Björling (1911-1960) made for the NIRUX Jussi theme. A valve radio stands
+  under an oval portrait like those of the concert posters and radio
+  magazines of the time. The radio warms up: the dial glass lights, the
+  green magic eye (an EM34-style tuning tube) begins to glow, and the
+  needle sweeps over the long and medium wave stations (Luxembourg,
+  Motala, Oslo, Hilversum, Köpenhamn, Stockholm, Göteborg, Hörby), the
+  eye's shadow narrowing at each one, until it settles on Stockholm.
+  Meanwhile the portrait comes in line by line as a halftone print in six
+  tones of the active theme, and rests. The text strip under the radio
+  reads RADIOTJÄNST, the station while tuning, then the tune that plays (or
+  the away time), and the clock; JUSSI BJÖRLING 1911-1960 is the caption.
+  It tunes in again every five minutes. While music plays the eye closes a
+  little and glows on the beat; a failed attempt makes it flicker open in
+  the warning colour and the dial flicker. Every monitor shows the radio;
+  the clock, prompt, away time, keyboard layout, Caps Lock and failure
+  messages sit below it in the theme font on the prompt monitor.
+  `[motion] reduced` shows the tuned radio and the portrait at once.
+- The portrait is the owner's own artwork (the NIRUX Jussi theme's
+  wallpaper, by Nicklas Rudolfsson, used with permission for NIRUX; see
+  `docs/CREDITS.md`), converted offline by the new `tools/jussi-picture.py`
+  to a 240x176 brightness map (42 KB in the binary). RADIOTJÄNST is period
+  flavour only: no logo is drawn and nothing claims to be official.
+- With `layout = "jussi"`, NIRUX's O helga natt (Adolphe Adam's Cantique de
+  Noël, `nirux-13-ohelganatt.ogg` in the NIRUX music folder, NIRUDEMO 0.3.0)
+  is the pause music, played on its own again and again, when it is
+  installed; otherwise the usual pause music plays. The `[pause_music]`
+  rules are unchanged, and the tune shows as "Adolphe Adam - O helga natt"
+  from its tags.
+- Drawn at the screen's own resolution with antialiased shapes; the still
+  parts once per layout, then only what changes (the needle's band, the
+  eye, the new rows of the portrait, the strip) with PutImage, from a kept
+  frame, so a key press only puts the picture again. In Xvfb at 1920x1080
+  the lock used about 2 to 4 % of one core while the radio tunes in (the
+  first 18 seconds), 0.05 to 0.2 % at rest, and about 17 MB of memory;
+  nothing is drawn with the display off. `tests/pause-music-reason.sh`
+  covers the tune.
+- `niru-jussi-salvia-nocturne` is among the built-in theme colours.
+
 ## 0.34.0 (2026-11-27)
 
 - The bbs and hacker screens show Å, Ä, Ö, É and Ü (Swedish quotes kept

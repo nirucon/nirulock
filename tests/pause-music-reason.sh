@@ -246,6 +246,28 @@ case $played in
   *) echo "FAIL satie without the Gymnopedie played '$played'"; fails=$((fails + 1)) ;;
 esac
 
+# The jussi layout likewise plays NIRUX's O helga natt on its own, and the
+# folder without it.
+: > "$MUSIC/nirux-12-gymnopedie.ogg"
+: > "$MUSIC/nirux-13-ohelganatt.ogg"
+printf 'layout = "jussi"\n' > "$XDG_CONFIG_HOME/niruui/lock.toml"
+for round in 1 2 3; do
+  satie
+  if [ "$played" = "$MUSIC/nirux-13-ohelganatt.ogg" ]; then
+    echo "OK   jussi plays O helga natt (round $round)"
+  else
+    echo "FAIL jussi played '$played'"; fails=$((fails + 1))
+  fi
+done
+rm "$MUSIC/nirux-13-ohelganatt.ogg"
+satie
+case $played in
+  "$MUSIC"/nirux-1-*.ogg | "$MUSIC"/nirux-2-*.ogg | "$MUSIC"/nirux-12-*.ogg)
+    echo "OK   jussi without O helga natt plays the folder" ;;
+  *) echo "FAIL jussi without O helga natt played '$played'"; fails=$((fails + 1)) ;;
+esac
+rm "$MUSIC/nirux-12-gymnopedie.ogg"
+
 # The bbs layout plays the modem handshake (a WAV file NIRULOCK writes in
 # the runtime directory) once before the pause music, under the same rules:
 # a manual lock plays both, an idle lock neither, and the file is removed.

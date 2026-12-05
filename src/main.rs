@@ -24,6 +24,7 @@ mod core;
 mod demo;
 mod display;
 mod hacker;
+mod jussi;
 mod keyboard;
 mod layout;
 mod modem;
@@ -226,6 +227,7 @@ struct Lock {
     demo: demo::State,
     attract: attract::State,
     satie: satie::State,
+    jussi: jussi::State,
     bbs: bbs::State,
     hacker: hacker::State,
     spectrum_rect: Option<(i16, i16, u16, u16)>,
@@ -289,7 +291,7 @@ impl Lock {
             .then(|| {
                 music::Music::start(
                     &cfg.pause_music,
-                    satie_tune(cfg.layout),
+                    layout_tune(cfg.layout),
                     (cfg.layout == config::Layout::Bbs).then_some(modem::wav as fn() -> Vec<u8>),
                 )
             })
@@ -365,6 +367,7 @@ impl Lock {
             demo: demo::State::default(),
             attract: attract::State::default(),
             satie: satie::State::default(),
+            jussi: jussi::State::default(),
             bbs: bbs::State::default(),
             hacker: hacker::State::default(),
             spectrum_rect: None,
@@ -1086,7 +1089,10 @@ impl Lock {
             }
             // Drawn by `bbs_draw` before any of this.
             config::Layout::Bbs | config::Layout::Hacker => {}
-            config::Layout::Demo | config::Layout::Attract | config::Layout::Satie => {
+            config::Layout::Demo
+            | config::Layout::Attract
+            | config::Layout::Satie
+            | config::Layout::Jussi => {
                 let spots = match self.cfg.layout {
                     config::Layout::Demo => {
                         let spots = self.demo_layout(area);
@@ -1096,6 +1102,11 @@ impl Lock {
                     config::Layout::Attract => {
                         let spots = self.attract_layout(area);
                         self.attract_paint(true)?;
+                        spots
+                    }
+                    config::Layout::Jussi => {
+                        let spots = self.jussi_layout(area);
+                        self.jussi_paint(true)?;
                         spots
                     }
                     _ => {
@@ -1230,6 +1241,7 @@ impl Lock {
                 | config::Layout::Demo
                 | config::Layout::Attract
                 | config::Layout::Satie
+                | config::Layout::Jussi
                 | config::Layout::Bbs
                 | config::Layout::Hacker => (None, ascii_info.unwrap_or(mid - line * 3)),
             };
@@ -1611,6 +1623,10 @@ impl Lock {
                 if let Err(e) = self.satie_tick(display_on) {
                     eprintln!("nirulock: satie: {e}");
                 }
+            } else if self.cfg.layout == config::Layout::Jussi {
+                if let Err(e) = self.jussi_tick(display_on) {
+                    eprintln!("nirulock: jussi: {e}");
+                }
             } else if self.cfg.layout == config::Layout::Bbs {
                 if let Err(e) = self.bbs_tick(display_on) {
                     eprintln!("nirulock: bbs: {e}");
@@ -1627,6 +1643,7 @@ impl Lock {
                 config::Layout::Demo
                     | config::Layout::Attract
                     | config::Layout::Satie
+                    | config::Layout::Jussi
                     | config::Layout::Bbs
                     | config::Layout::Hacker
             );
@@ -1837,6 +1854,9 @@ impl Lock {
         if let Some(next) = self.satie_timeout(display_on) {
             ms = ms.min(next.as_millis() as u64);
         }
+        if let Some(next) = self.jussi_timeout(display_on) {
+            ms = ms.min(next.as_millis() as u64);
+        }
         if let Some(next) = self.bbs_timeout(display_on) {
             ms = ms.min(next.as_millis() as u64);
         }
@@ -1848,12 +1868,16 @@ impl Lock {
     }
 }
 
-/// The `satie` layout plays NIRUX's Gymnopedie on its own when NIRUX has
-/// installed it in its music folder.
-fn satie_tune(layout: config::Layout) -> Option<std::path::PathBuf> {
-    (layout == config::Layout::Satie)
-        .then(|| music::Settings::default().folder_path().join(satie::TUNE))
-        .filter(|path| path.is_file())
+/// The `satie` layout plays NIRUX's Gymnopedie and the `jussi` layout
+/// NIRUX's O helga natt on its own when NIRUX has installed it in its
+/// music folder.
+fn layout_tune(layout: config::Layout) -> Option<std::path::PathBuf> {
+    let tune = match layout {
+        config::Layout::Satie => satie::TUNE,
+        config::Layout::Jussi => jussi::TUNE,
+        _ => return None,
+    };
+    Some(music::Settings::default().folder_path().join(tune)).filter(|path| path.is_file())
 }
 
 /// The pause music's note.
