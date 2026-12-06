@@ -10,6 +10,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y libpam0g-dev pkg-config
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
@@ -94,6 +95,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.toolchain }}
+      - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y libpam0g-dev pkg-config
       - run: cargo build --locked --all-targets
 
@@ -112,6 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y libpam0g-dev pkg-config
       - run: cargo build --release --locked --bin pamcheck --bin nirulock
       - run: docker run --rm -e NIRU_PAM_TEST_CONTAINER=1 -v "$PWD":/src:ro '${{ matrix.image }}' sh /src/tests/pam-distro.sh '${{ matrix.distro }}'
