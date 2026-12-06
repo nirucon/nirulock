@@ -1976,20 +1976,196 @@ fn main() {
                 std::process::exit(1)
             }
         },
-        Command::Lock(arg) => match Lock::new(lock_reason(arg.as_deref())) {
-            Ok(mut lock) => {
-                if let Err(e) = lock.run() {
-                    let _ = lock.tell_wm_locked(false);
-                    eprintln!("nirulock: {e}");
-                    drop(lock);
-                    std::process::exit(1)
+        Command::Lock(arg) if std::env::var_os(SUPERVISED_ENV).is_none() => {
+            std::process::exit(supervise(lock_reason(arg.as_deref())))
+        }
+        Command::Lock(arg) => {
+            // The supervised locker: the marker is not passed on.
+            // Still single-threaded here.
+            std::env::remove_var(SUPERVISED_ENV);
+            // Started as /proc/self/exe, so the kernel named it "exe":
+            // `pgrep -x nirulock` and ps should see the lock by its name.
+            // SAFETY: PR_SET_NAME reads a NUL-terminated string.
+            unsafe {
+                libc::prctl(libc::PR_SET_NAME, b"nirulock\0".as_ptr(), 0, 0, 0);
+            }
+            let code = lock_here(lock_reason(arg.as_deref()));
+            if code != 0 {
+                std::process::exit(code)
+            }
+        }
+    }
+}
+
+/// Set in the locker the supervisor starts; the locker itself never sees it
+/// as a request (the value is only a marker).
+const SUPERVISED_ENV: &str = "NIRULOCK_SUPERVISED";
+
+/// The locker restarts at most this often within [`RESTART_WINDOW`]: a lock
+/// that cannot stay up is not retried in a tight loop.
+const RESTART_LIMIT: usize = 5;
+const RESTART_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
+/// After a crash the X server may still hold the dead lock's grabs for a
+/// moment, so a lock that cannot start is retried this often, 100 ms apart.
+const RECOVERY_TRIES: u32 = 30;
+
+/// The locker's pid, for the signal handler that passes polite signals on.
+static LOCKER: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+extern "C" fn pass_signal_on(signal: libc::c_int) {
+    let pid = LOCKER.load(std::sync::atomic::Ordering::SeqCst);
+    if pid > 0 {
+        // SAFETY: kill is async-signal-safe.
+        unsafe {
+            libc::kill(pid, signal);
+        }
+    }
+}
+
+/// How a locker run ended.
+#[derive(Debug, PartialEq, Eq)]
+enum Ended {
+    /// Unlocked, failed to start, or asked to stop: the supervisor ends too,
+    /// with this exit code.
+    Done(i32),
+    /// Crashed while it may have been locking: lock again.
+    Crashed(String),
+}
+
+/// A panic (exit 101, or an abort) or a fatal signal is a crash. SIGTERM,
+/// SIGINT and SIGHUP are someone asking the lock to end, as before.
+fn ended(code: Option<i32>, signal: Option<i32>) -> Ended {
+    match (code, signal) {
+        (Some(101), _) => Ended::Crashed("panicked".into()),
+        (Some(code), _) => Ended::Done(code),
+        (None, Some(signal))
+            if [
+                libc::SIGSEGV,
+                libc::SIGBUS,
+                libc::SIGILL,
+                libc::SIGFPE,
+                libc::SIGABRT,
+                libc::SIGKILL,
+                libc::SIGTRAP,
+            ]
+            .contains(&signal) =>
+        {
+            Ended::Crashed(format!("was killed by signal {signal}"))
+        }
+        (None, Some(signal)) => Ended::Done(128 + signal),
+        (None, None) => Ended::Done(1),
+    }
+}
+
+/// Run the lock in a child process and lock again if it crashes, so a bug
+/// or the OOM killer never leaves the desktop open. A normal unlock, a lock
+/// that could not start (another lock holds the keyboard, no display) and
+/// SIGTERM, SIGINT or SIGHUP end the supervisor with the locker's status.
+/// The locker dies with the supervisor, so killing `nirulock` still ends the
+/// lock as before.
+fn supervise(reason: reason::Reason) -> i32 {
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    // SAFETY: installing a handler that only calls kill(2).
+    unsafe {
+        for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
+            libc::signal(signal, pass_signal_on as *const () as libc::sighandler_t);
+        }
+    }
+    // SAFETY: getpid has no preconditions.
+    let parent = unsafe { libc::getpid() };
+    let mut restarts: Vec<std::time::Instant> = Vec::new();
+    let mut reason = reason;
+    // Tries left for a lock that could not start right after a crash.
+    let mut recovering = 0;
+    loop {
+        // /proc/self/exe still runs this build after an update replaced the
+        // file on disk.
+        let mut command = std::process::Command::new("/proc/self/exe");
+        command
+            .arg0("nirulock")
+            .arg(format!(
+                "--reason={}",
+                if reason == reason::Reason::Unspecified {
+                    ""
+                } else {
+                    reason.name()
+                }
+            ))
+            .env(SUPERVISED_ENV, "1");
+        // SAFETY: only async-signal-safe calls between fork and exec.
+        unsafe {
+            command.pre_exec(move || {
+                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM, 0, 0, 0) != 0
+                    || libc::getppid() != parent
+                {
+                    libc::_exit(127);
+                }
+                Ok(())
+            });
+        }
+        let mut child = match command.spawn() {
+            Ok(child) => child,
+            Err(e) => {
+                // Without a child, lock in this process as before.
+                eprintln!("nirulock: cannot start the supervised lock ({e}); locking directly");
+                return lock_here(reason);
+            }
+        };
+        LOCKER.store(child.id() as i32, std::sync::atomic::Ordering::SeqCst);
+        let status = loop {
+            match child.wait() {
+                Ok(status) => break status,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => {
+                    eprintln!("nirulock: lost the lock process: {e}");
+                    return 1;
                 }
             }
-            Err(e) => {
-                eprintln!("nirulock: {e}");
-                std::process::exit(1)
+        };
+        LOCKER.store(0, std::sync::atomic::Ordering::SeqCst);
+        match ended(status.code(), status.signal()) {
+            // Right after a crash, a lock that could not start (the old grab
+            // is still held) is tried again; the user wanted a lock.
+            Ended::Done(code) if code != 0 && code < 128 && recovering > 0 => {
+                recovering -= 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
             }
-        },
+            Ended::Done(code) => return code,
+            Ended::Crashed(how) => {
+                let now = std::time::Instant::now();
+                restarts.retain(|at| now.duration_since(*at) < RESTART_WINDOW);
+                if restarts.len() >= RESTART_LIMIT {
+                    eprintln!(
+                        "nirulock: the lock {how} {RESTART_LIMIT} times within a minute; giving up"
+                    );
+                    return 1;
+                }
+                restarts.push(now);
+                recovering = RECOVERY_TRIES;
+                eprintln!("nirulock: the lock {how}; locking again");
+                // The new lock is a quiet one: no pause music a second time.
+                reason = reason::Reason::Unspecified;
+            }
+        }
+    }
+}
+
+/// The lock in this process (the supervised child, or the fallback).
+fn lock_here(reason: reason::Reason) -> i32 {
+    match Lock::new(reason) {
+        Ok(mut lock) => {
+            if let Err(e) = lock.run() {
+                let _ = lock.tell_wm_locked(false);
+                eprintln!("nirulock: {e}");
+                drop(lock);
+                return 1;
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("nirulock: {e}");
+            1
+        }
     }
 }
 
@@ -2000,6 +2176,33 @@ fn lock_reason(arg: Option<&str>) -> reason::Reason {
     // Still single-threaded here: no other thread reads the environment.
     std::env::remove_var(reason::ENV);
     reason::Reason::resolve(arg, env.as_deref())
+}
+
+#[cfg(test)]
+mod supervisor_tests {
+    use super::{ended, Ended};
+
+    #[test]
+    fn crashes_lock_again_and_everything_else_ends_the_supervisor() {
+        assert_eq!(ended(Some(0), None), Ended::Done(0));
+        assert_eq!(ended(Some(1), None), Ended::Done(1));
+        assert!(matches!(ended(Some(101), None), Ended::Crashed(_)));
+        for signal in [libc::SIGSEGV, libc::SIGABRT, libc::SIGKILL, libc::SIGBUS] {
+            assert!(matches!(ended(None, Some(signal)), Ended::Crashed(_)));
+        }
+        assert_eq!(
+            ended(None, Some(libc::SIGTERM)),
+            Ended::Done(128 + libc::SIGTERM)
+        );
+        assert_eq!(
+            ended(None, Some(libc::SIGINT)),
+            Ended::Done(128 + libc::SIGINT)
+        );
+        assert_eq!(
+            ended(None, Some(libc::SIGHUP)),
+            Ended::Done(128 + libc::SIGHUP)
+        );
+    }
 }
 
 #[cfg(test)]

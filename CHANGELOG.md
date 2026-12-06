@@ -3,6 +3,20 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.36.0 (2026-12-06)
+
+### Added
+
+- **A crashed lock locks again.** `nirulock` now runs the lock in a child
+  process and watches it. If the lock panics, aborts or is killed by a fatal
+  signal (SIGKILL from the OOM killer, SIGSEGV, SIGBUS, ...), a new lock is up
+  within about 0.1 s instead of the desktop staying open; right after a crash
+  it waits for the X server to release the old grabs. A normal unlock, a lock
+  that cannot start (another lock, no display, no account) and SIGTERM,
+  SIGINT or SIGHUP end it as before, and killing `nirulock` still ends the
+  lock. The second lock is quiet (no pause music). After five crashes within
+  a minute it gives up rather than flash in a loop.
+
 ## 0.35.0 (2026-12-05)
 
 ### Added
