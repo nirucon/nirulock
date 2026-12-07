@@ -3,6 +3,23 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## Unreleased (p5-kit): 0.39.0
+
+Needs NIRUKIT 0.6.0.
+
+### Changed
+
+- **HiDPI.** The text of the lock screen grows with the suite's scale
+  (`nirukit::look`): `NIRU_UI_SCALE` (0.75 to 2.5, `1` turns it off), else
+  `ui_scale` at the top of `~/.config/niruwm/appearance.toml`, else
+  `Xft.dpi` / 96. At scale 1 nothing changes.
+- The font is found with the suite's one monospace pattern
+  (`nirukit::look::MONO_PATTERN`).
+- The suite's in-app key standard (`?`/`F1` help, `Ctrl+Q` quit, `/` find)
+  deliberately does not apply here: every typed character belongs to the
+  password, and the lock cannot be quit. `Esc` keeps clearing the password
+  and `MappingNotify` (a layout change) was already followed.
+
 ## 0.38.0 (2026-12-07)
 
 Needs nirux-ipc 0.2.0.

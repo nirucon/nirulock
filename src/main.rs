@@ -271,6 +271,8 @@ impl Lock {
         let user = pam::current_user().map_err(|e| format!("refusing to lock: {e}"))?;
         let mut cfg = config::Config::load()?;
         let surface = core::Surface::new("NIRULOCK")?;
+        // HiDPI: NIRU_UI_SCALE, ui_scale or Xft.dpi, as every NIRUKIT app.
+        cfg = cfg.scaled(nirukit::look::detect_scale(&surface.c, surface.screen_num));
         let atoms = nirux_ipc::Atoms::new(&surface.c)?;
         if core::frugal(&surface.c, surface.screen_num) {
             cfg.make_frugal();

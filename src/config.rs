@@ -383,6 +383,16 @@ fn ladder_timeout() -> Option<u64> {
 }
 
 impl Config {
+    /// The configuration at a HiDPI scale (`nirukit::look::scale`): the
+    /// text grows with it; at 1 nothing changes.
+    pub fn scaled(mut self, scale: f32) -> Self {
+        if (scale - 1.0).abs() < 0.001 {
+            return self;
+        }
+        self.font_size = (self.font_size * scale).clamp(8.0, 400.0);
+        self
+    }
+
     pub fn load() -> Result<Self> {
         let path = config_file();
         let text = match std::fs::read_to_string(&path) {

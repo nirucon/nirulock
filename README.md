@@ -559,6 +559,11 @@ foreground = "e5e5e5"
 The NIRUX theme controls colours; the layout only controls composition. The
 background stays opaque.
 
+On a HiDPI screen the text sizes grow with the suite's scale: `NIRU_UI_SCALE`
+(0.75 to 2.5, `1` turns it off), else `ui_scale` at the top of
+`~/.config/niruwm/appearance.toml` (a number, or `"auto"` for the monitor's
+physical size), else `Xft.dpi` / 96.
+
 ## Files and paths
 
 | Path | Purpose |

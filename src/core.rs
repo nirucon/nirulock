@@ -292,11 +292,7 @@ pub fn find_font(explicit: Option<&str>) -> String {
         }
     }
     if let Ok(out) = std::process::Command::new("fc-match")
-        .args([
-            "-f",
-            "%{file}",
-            "JetBrainsMono Nerd Font,DejaVu Sans Mono:style=Regular",
-        ])
+        .args(["-f", "%{file}", nirukit::look::MONO_PATTERN])
         .output()
     {
         if out.status.success() {
