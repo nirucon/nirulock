@@ -3,7 +3,7 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
-## 0.37.0 (unreleased)
+## 0.37.0 (2026-12-07)
 
 ### Changed
 
