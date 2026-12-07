@@ -269,9 +269,12 @@ impl Lock {
         // Resolve the account before anything is grabbed or shown: a lock
         // that cannot name its owner must not start at all.
         let user = pam::current_user().map_err(|e| format!("refusing to lock: {e}"))?;
-        let cfg = config::Config::load()?;
+        let mut cfg = config::Config::load()?;
         let surface = core::Surface::new("NIRULOCK")?;
         let atoms = nirux_ipc::Atoms::new(&surface.c)?;
+        if core::frugal(&surface.c, surface.screen_num) {
+            cfg.make_frugal();
+        }
         let font = core::find_font(cfg.font_path.as_deref());
         if font.is_empty() {
             return Err("no monospace font found; set font_path in the config".into());

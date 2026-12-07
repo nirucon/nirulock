@@ -3,9 +3,9 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
-## Unreleased (p4-ipc)
+## 0.38.0 (2026-12-07)
 
-0.38.0 (needs nirux-ipc 0.2.0).
+Needs nirux-ipc 0.2.0.
 
 ### Changed
 
@@ -18,6 +18,12 @@ git history.
   `_NIRULAUNCHER_SELECTION` (NIRULAUNCHER 0.25) and, failing that, under the
   old `_NIRULANCHER_SELECTION`, and is sent the close request that matches.
   Older launchers keep closing before the lock as before.
+- **Frugal mode.** When NIRUWM 0.40 (and later) sets the root property
+  `_NIRUX_FRUGAL` to "1" (on battery, `[battery] frugal`), the lock screen
+  shows a still scene: an animated layout (the demos, the radio, the board,
+  the banners, the spectrum) becomes `minimal`, there is no spectrum or quote
+  panel, and motion is reduced. The clock layouts stay as chosen. Without the
+  property (an older NIRUWM, or on AC) nothing changes.
 
 ## 0.37.0 (2026-12-07)
 

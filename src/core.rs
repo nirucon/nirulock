@@ -17,6 +17,28 @@ use x11rb::{
 
 pub use nirukit::retro::text::TextRenderer;
 
+/// Frugal mode: NIRUWM's session daemon sets the root property
+/// `_NIRUX_FRUGAL` to "1" on battery; the lock then shows a still scene.
+/// The atom is only looked up, never created.
+pub fn frugal(c: &RustConnection, screen_num: usize) -> bool {
+    let Some(root) = c.setup().roots.get(screen_num).map(|s| s.root) else {
+        return false;
+    };
+    let Some(atom) = c
+        .intern_atom(true, b"_NIRUX_FRUGAL")
+        .ok()
+        .and_then(|r| r.reply().ok())
+        .map(|r| r.atom)
+        .filter(|a| *a != 0)
+    else {
+        return false;
+    };
+    c.get_property(false, root, atom, AtomEnum::ANY, 0, 1)
+        .ok()
+        .and_then(|r| r.reply().ok())
+        .is_some_and(|r| r.value == b"1")
+}
+
 /// Hostname without the domain, or `unknown`.
 pub fn hostname() -> String {
     std::fs::read_to_string("/proc/sys/kernel/hostname")
