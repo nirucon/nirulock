@@ -3,6 +3,10 @@
 //! Built from the same module as the lock screen, so a CI test exercises the
 //! real authentication path including the service fallback. The password is
 //! read from the first line of standard input, never from the command line.
+// The rust-version rose from 1.75 to 1.85 with NIRUKIT, which turns on
+// lints for newer syntax (`c"..."` literals, `Option::is_none_or`). The
+// lock's code, the PAM conversation above all, stays as it was reviewed.
+#![allow(clippy::manual_c_str_literals, clippy::unnecessary_map_or)]
 #[path = "../pam.rs"]
 mod pam;
 

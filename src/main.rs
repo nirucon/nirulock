@@ -11,13 +11,15 @@
 //!      cannot be moved to another window by clicking.
 //!   3. PAM decides; a missing PAM, a failed conversation or an unexpected
 //!      prompt all fail closed.
+// The rust-version rose from 1.75 to 1.85 with NIRUKIT, which turns on
+// lints for newer syntax (`c"..."` literals, `Option::is_none_or`). The
+// lock's code, the PAM conversation above all, stays as it was reviewed.
+#![allow(clippy::manual_c_str_literals, clippy::unnecessary_map_or)]
 
 mod arcade;
 mod ascii;
 mod attract;
-mod audio;
 mod bbs;
-mod cava;
 mod chunky;
 mod config;
 mod core;
@@ -28,17 +30,14 @@ mod jussi;
 mod keyboard;
 mod layout;
 mod modem;
-mod music;
-mod palette;
 mod pam;
-mod pixfont;
-mod quotes;
-mod reason;
 mod satie;
 mod secret;
-mod sid;
 mod sound;
-mod visual;
+// The SID, CAVA, quote and text parts NIRUSCREENSAVER shares, and the 8x8
+// pixel font, come from NIRUKIT (feature `retro`).
+use nirukit::pixfont;
+use nirukit::retro::{audio, cava, music, palette, quotes, reason, visual};
 
 #[derive(Debug)]
 pub struct Error(String);
@@ -64,6 +63,12 @@ from_display!(
     x11rb::errors::ReplyOrIdError,
     x11rb::errors::ReplyError
 );
+
+impl From<nirukit::retro::Error> for Error {
+    fn from(e: nirukit::retro::Error) -> Self {
+        Error(e.0)
+    }
+}
 
 impl From<&str> for Error {
     fn from(s: &str) -> Self {
@@ -773,17 +778,19 @@ impl Lock {
                     text: &str,
                     fg: u32|
          -> Result<()> {
-            renderer.draw_centred(
-                &surface.c,
-                surface.gc,
-                surface.back,
-                surface.depth,
-                centre,
-                baseline,
-                text,
-                fg,
-                pal.background,
-            )
+            renderer
+                .draw_centred(
+                    &surface.c,
+                    surface.gc,
+                    surface.back,
+                    surface.depth,
+                    centre,
+                    baseline,
+                    text,
+                    fg,
+                    pal.background,
+                )
+                .map_err(Error::from)
         };
         let entry_x = {
             let ink = self.renderer.ink(&reference).map(|(l, _, r, _)| (l, r));
@@ -794,17 +801,19 @@ impl Lock {
                      surface: &mut core::Surface,
                      baseline: i16|
          -> Result<()> {
-            renderer.draw_left(
-                &surface.c,
-                surface.gc,
-                surface.back,
-                surface.depth,
-                entry_x,
-                baseline,
-                &password,
-                colour,
-                pal.background,
-            )
+            renderer
+                .draw_left(
+                    &surface.c,
+                    surface.gc,
+                    surface.back,
+                    surface.depth,
+                    entry_x,
+                    baseline,
+                    &password,
+                    colour,
+                    pal.background,
+                )
+                .map_err(Error::from)
         };
         let cava_layout = (self.cfg.layout == config::Layout::Cava).then(|| {
             let clock_ink = self.clock_renderer.ink("0123456789-:");

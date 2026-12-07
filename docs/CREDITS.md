@@ -63,7 +63,7 @@ program; they are not a copy of any particular model or brand.
 
 ## The pixel font
 
-NIRUSID's 8x8 font (`src/pixfont.rs`), drawn for NIRUSID, MIT like this
+NIRUSID's 8x8 font (NIRUKIT's `pixfont`), drawn for NIRUSID, MIT like this
 program. It is not the Commodore character set.
 
 ## The NIRUX BBS screen (`layout = "bbs"`)

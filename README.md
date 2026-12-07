@@ -55,7 +55,7 @@ unlocked screen.
   for `.sid` tunes `sidplayfp` (Debian `sidplayfp`, Void `sidplayfp`, Arch:
   the AUR package `sidplayfp` on top of `libsidplayfp` from `extra`); and
   `dbus-monitor` (stops the music before suspend).
-- Building from source: Rust 1.75 or newer, a C linker, PAM development
+- Building from source: Rust 1.85 or newer, a C linker, PAM development
   headers and a monospace font.
 
 ## Installation

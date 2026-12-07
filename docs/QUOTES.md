@@ -109,5 +109,6 @@ file in `quotes/` when convenient and delete the old file.
 
 `…` marks an omission inside a passage. Every quote was checked word for
 word against its source; the exact passages, URLs and editorial changes are
-listed in [`quotes/SOURCES.md`](../quotes/SOURCES.md).
+listed in NIRUKIT's [`quotes/SOURCES.md`](https://github.com/nirucon/nirukit/blob/main/quotes/SOURCES.md),
+where the built-in collections live.
 

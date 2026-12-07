@@ -26,8 +26,11 @@ if you hit a genuine external blocker or a real risk of locking the owner out.
 - Do not make the lock *harder* to unlock with the correct password. Every input change
   must accept every password that the owner can type in a normal X session with the same
   layout.
-- Keep `rust-version = 1.75` and the dynamic glibc + libpam linkage (see `src/pam.rs`).
-  Locked builds must work on rustc 1.75 and on Debian 13's 1.85.
+- Keep `rust-version = 1.85` (since 0.37.0, which builds on NIRUKIT) and the dynamic
+  glibc + libpam linkage (see `src/pam.rs`). Locked builds must work on Debian 13's 1.85.
+- The CAVA, quote, palette, audio detector, pause-music, SID and text renderer code and
+  the 8x8 pixel font live in NIRUKIT (`nirukit::retro`, feature `retro`, and
+  `nirukit::pixfont`), shared with NIRUSCREENSAVER. Change them there.
 
 ## 2. Bugs (verified 2026-11-04 on niruxwork, in a separate Xvfb with `setxkbmap se`)
 

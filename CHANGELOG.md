@@ -3,6 +3,33 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.37.0 (unreleased)
+
+### Changed
+
+- **Built on NIRUKIT's `retro` feature.** The CAVA spectrum, the quote
+  panel and collections, the audio detector, the pause-music player (SID
+  headers, song lengths, lock reasons), the palette, the text renderer and
+  the 8x8 pixel font (about 7 900 lines, which NIRUSCREENSAVER carried as
+  verbatim copies) now come from NIRUKIT, shared with NIRUSCREENSAVER; the
+  built-in quote collections moved with them. Nothing changes on screen or
+  in behaviour: 30 golden images (the minimal, terminal, corner, cava with
+  quotes and with a spectrum, ascii, satie, jussi and bbs layouts and a
+  typed password, in three palettes) match the 0.36.0 build, 28 pixel for
+  pixel and the two spectrum shots within the jitter two 0.36.0 runs also
+  show (at most 0.006 % of the pixels). First frame 35.1 -> 34.4 ms (median
+  of 35 starts each, under load from other builds), CAVA frame pacing the
+  same (mean interval 34.1 to 36.4 ms either way, standard deviation 0.6 to
+  1.6 ms before and 0.1 to 1.6 ms after), binary 2 034 000 -> 2 098 624
+  bytes (+3.2 %: the moved code is the same size, the rest is inlining
+  across the crate boundary).
+- The PAM conversation, input grab, keyboard and unlock paths are
+  untouched; their X11 regression tests, the pause-music, typing-sound and
+  resource checks all pass.
+- Building from source needs Rust 1.85 (NIRUKIT's minimum; Debian 13 ships
+  it), up from 1.75. Two lints for newer syntax are allowed so the reviewed
+  code stays as it was.
+
 ## 0.36.0 (2026-12-06)
 
 ### Added
