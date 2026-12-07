@@ -3,6 +3,22 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## Unreleased (p4-ipc)
+
+0.38.0 (needs nirux-ipc 0.2.0).
+
+### Changed
+
+- **Lock readiness and lock messages come from the NIRUX registry
+  (`nirux-ipc`).** `_NIRU_LOCK_READY`, `_NIRUWM_LOCK` and the launcher's
+  names are interned once at start instead of on every use. The names and
+  formats are unchanged, so this release works with older and newer
+  NIRUWM, niructl, NIRUIDLE and NIRUNOTIFY.
+- Before locking, the launcher is found under its corrected selection name
+  `_NIRULAUNCHER_SELECTION` (NIRULAUNCHER 0.25) and, failing that, under the
+  old `_NIRULANCHER_SELECTION`, and is sent the close request that matches.
+  Older launchers keep closing before the lock as before.
+
 ## 0.37.0 (2026-12-07)
 
 ### Changed

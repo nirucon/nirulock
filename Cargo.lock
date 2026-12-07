@@ -222,17 +222,27 @@ dependencies = [
 
 [[package]]
 name = "nirulock"
-version = "0.37.0"
+version = "0.38.0"
 dependencies = [
  "ab_glyph",
  "chrono",
  "indexmap",
  "libc",
  "nirukit",
+ "nirux-ipc",
  "serde",
  "toml",
  "x11rb",
  "zeroize",
+]
+
+[[package]]
+name = "nirux-ipc"
+version = "0.2.0"
+source = "git+https://github.com/nirucon/nirux-ipc?tag=v0.2.0#dea029cc225c507eee82628bf9c1730b54f2cad1"
+dependencies = [
+ "libc",
+ "x11rb",
 ]
 
 [[package]]

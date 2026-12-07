@@ -61,7 +61,8 @@ from_display!(
     x11rb::errors::ConnectError,
     x11rb::errors::ConnectionError,
     x11rb::errors::ReplyOrIdError,
-    x11rb::errors::ReplyError
+    x11rb::errors::ReplyError,
+    Box<dyn std::error::Error + Send + Sync>
 );
 
 impl From<nirukit::retro::Error> for Error {
@@ -190,6 +191,9 @@ impl Authentication {
 
 struct Lock {
     surface: core::Surface,
+    /// The NIRUX registry atoms (lock readiness, WM and launcher messages),
+    /// interned once.
+    atoms: nirux_ipc::Atoms,
     cfg: config::Config,
     renderer: core::TextRenderer,
     clock_renderer: core::TextRenderer,
@@ -267,6 +271,7 @@ impl Lock {
         let user = pam::current_user().map_err(|e| format!("refusing to lock: {e}"))?;
         let cfg = config::Config::load()?;
         let surface = core::Surface::new("NIRULOCK")?;
+        let atoms = nirux_ipc::Atoms::new(&surface.c)?;
         let font = core::find_font(cfg.font_path.as_deref());
         if font.is_empty() {
             return Err("no monospace font found; set font_path in the config".into());
@@ -363,6 +368,7 @@ impl Lock {
             started: Instant::now(),
             message: String::new(),
             wm_notified: false,
+            atoms,
             authentication: None,
             wrong_until: None,
             prompt_output: None,
@@ -432,22 +438,12 @@ impl Lock {
     /// connection closes, but its window does not.
     fn publish_ready(&self, ready: bool) -> Result<()> {
         let root = self.surface.c.setup().roots[self.surface.screen_num].root;
-        let atom = self
-            .surface
-            .c
-            .intern_atom(false, b"_NIRU_LOCK_READY")?
-            .reply()?
-            .atom;
+        let ready_prop = nirux_ipc::prop::LOCK_READY;
         if ready {
-            self.surface.c.change_property32(
-                x11rb::protocol::xproto::PropMode::REPLACE,
-                root,
-                atom,
-                x11rb::protocol::xproto::AtomEnum::WINDOW,
-                &[self.surface.win],
-            )?;
+            self.atoms
+                .write_window(&self.surface.c, root, ready_prop, self.surface.win)?;
         } else {
-            let _ = self.surface.c.delete_property(root, atom);
+            let _ = self.atoms.delete(&self.surface.c, root, ready_prop);
         }
         self.surface.c.flush()?;
         Ok(())
@@ -566,16 +562,11 @@ impl Lock {
             return Ok(());
         };
         self.trace(&format!("telling wm {wm:#x} locked={locked}"));
-        self.surface.c.send_event(
-            false,
+        self.atoms.send_message(
+            &self.surface.c,
             wm,
-            x11rb::protocol::xproto::EventMask::NO_EVENT,
-            x11rb::protocol::xproto::ClientMessageEvent::new(
-                32,
-                wm,
-                atom("_NIRUWM_LOCK")?,
-                [u32::from(locked), 0, 0, 0, 0],
-            ),
+            nirux_ipc::prop::WM_LOCK,
+            [u32::from(locked), 0, 0, 0, 0],
         )?;
         self.surface.c.sync()?;
         self.trace("wm notified");
@@ -588,27 +579,30 @@ impl Lock {
     /// owns one while open, so it receives a bounded close request and the
     /// selection owner is watched until the overlay is gone.
     fn release_overlays(&self) -> Result<()> {
+        use nirux_ipc::prop;
         let c = &self.surface.c;
-        let selection = c
-            .intern_atom(false, b"_NIRULANCHER_SELECTION")?
-            .reply()?
-            .atom;
-        let request = c.intern_atom(false, b"_NIRULANCHER_LOCK")?.reply()?.atom;
-        let owner = c.get_selection_owner(selection)?.reply()?.owner;
-        if owner == x11rb::NONE {
-            return Ok(());
+        // NIRULAUNCHER 0.25 owns both spellings of its selection; older ones
+        // own only `_NIRULANCHER_SELECTION` and know only its lock message.
+        let mut found = None;
+        for (selection, request) in [
+            (prop::LAUNCHER_SELECTION, prop::LAUNCHER_LOCK),
+            (prop::LEGACY_LAUNCHER_SELECTION, prop::LEGACY_LAUNCHER_LOCK),
+        ] {
+            if let Some(owner) = self.atoms.selection_owner(c, selection)? {
+                found = Some((selection, request, owner));
+                break;
+            }
         }
+        let Some((selection, request, owner)) = found else {
+            return Ok(());
+        };
         self.trace(&format!("requesting launcher {owner:#x} to yield input"));
-        c.send_event(
-            false,
-            owner,
-            EventMask::NO_EVENT,
-            x11rb::protocol::xproto::ClientMessageEvent::new(32, owner, request, [1, 0, 0, 0, 0]),
-        )?;
+        self.atoms
+            .send_message(c, owner, request, [1, 0, 0, 0, 0])?;
         c.flush()?;
         let deadline = Instant::now() + Duration::from_millis(800);
         while Instant::now() < deadline {
-            if c.get_selection_owner(selection)?.reply()?.owner == x11rb::NONE {
+            if self.atoms.selection_owner(c, selection)?.is_none() {
                 self.trace("launcher released its input grab");
                 return Ok(());
             }
