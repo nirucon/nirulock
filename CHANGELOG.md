@@ -3,7 +3,7 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
-## Unreleased (p5-kit): 0.39.0
+## 0.39.0 (2026-12-07)
 
 Needs NIRUKIT 0.6.0.
 
