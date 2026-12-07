@@ -536,6 +536,21 @@ impl Config {
     /// What the panel shows. In `ascii-cava`, `auto` means the spectrum
     /// while music plays and nothing otherwise: the banner already fills the
     /// screen, so no quote competes with it.
+    /// Frugal mode (on battery): a still scene. The clock layouts stay as
+    /// chosen; an animated one (the demos, the radio, the board, the
+    /// banners, the spectrum) becomes `minimal`. No spectrum or quote panel,
+    /// and reduced motion.
+    pub fn make_frugal(&mut self) {
+        if !matches!(
+            self.layout,
+            Layout::Minimal | Layout::Terminal | Layout::Runic | Layout::Corner
+        ) {
+            self.layout = Layout::Minimal;
+        }
+        self.visual = crate::visual::Mode::None;
+        self.reduced_motion = true;
+    }
+
     pub fn panel_mode(&self) -> crate::visual::Mode {
         if self.layout == Layout::AsciiCava && self.visual == crate::visual::Mode::Auto {
             crate::visual::Mode::Music
@@ -700,6 +715,24 @@ mod tests {
                 && err.contains("hacker"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn frugal_mode_keeps_the_scene_still() {
+        let mut cfg = Config {
+            layout: Layout::Demo,
+            ..Config::default()
+        };
+        cfg.make_frugal();
+        assert_eq!(cfg.layout, Layout::Minimal);
+        assert_eq!(cfg.panel_mode(), crate::visual::Mode::None);
+        assert!(cfg.reduced_motion);
+        let mut corner = Config {
+            layout: Layout::Corner,
+            ..Config::default()
+        };
+        corner.make_frugal();
+        assert_eq!(corner.layout, Layout::Corner);
     }
 
     #[test]
