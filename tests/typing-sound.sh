@@ -8,6 +8,9 @@
 # and XDG directories. A small Python server stands in for NIRUNOTIFY's
 # control socket and records the requests, so nothing is played. Needs Xvfb,
 # xdotool and python3.
+# Its own process group: whatever it starts ends with it (tests/pgroup.sh).
+# shellcheck disable=SC1091
+. "$(dirname "$0")/pgroup.sh"
 set -eu
 
 BIN=$(cd "$(dirname "${1:?path to nirulock}")" && pwd)/$(basename "$1")

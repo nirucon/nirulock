@@ -5,6 +5,9 @@
 #
 # usage: sh tests/resource-check.sh NIRULOCK_BINARY [check|baseline]
 # `baseline` prints the numbers without enforcing them (for older releases).
+# Its own process group: whatever it starts ends with it (tests/pgroup.sh).
+# shellcheck disable=SC1091
+. "$(dirname "$0")/pgroup.sh"
 set -eu
 BIN=${1:?path to nirulock}
 MODE=${2:-check}

@@ -10,6 +10,9 @@
 # tune is in the default folder, where NIRUX installs its music. A last check
 # plays a folder of .ogg files only, with a fake `pw-play`. It plays no audio
 # and never touches another X session. Needs Xvfb, xdotool, python3.
+# Its own process group: whatever it starts ends with it (tests/pgroup.sh).
+# shellcheck disable=SC1091
+. "$(dirname "$0")/pgroup.sh"
 set -eu
 
 BIN=$(cd "$(dirname "${1:?path to nirulock}")" && pwd)/$(basename "$1")

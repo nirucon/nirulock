@@ -16,6 +16,9 @@
 #   ~                     dead_tilde, space
 #   ¨                     dead_diaeresis, dead_diaeresis
 #   12                    the keypad with NumLock on (KP_End, KP_Down)
+# Its own process group: whatever it starts ends with it (tests/pgroup.sh).
+# shellcheck disable=SC1091
+. "$(dirname "$0")/pgroup.sh"
 set -u
 binary=$1
 display=${2:-:94}
