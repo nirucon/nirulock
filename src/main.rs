@@ -274,7 +274,9 @@ impl Lock {
         // HiDPI: NIRU_UI_SCALE, ui_scale or Xft.dpi, as every NIRUKIT app.
         cfg = cfg.scaled(nirukit::look::detect_scale(&surface.c, surface.screen_num));
         let atoms = nirux_ipc::Atoms::new(&surface.c)?;
-        if core::frugal(&surface.c, surface.screen_num) {
+        // On battery only with `battery_saver = true`; by default the
+        // chosen look runs on battery as on the charger.
+        if cfg.battery_saver && core::frugal(&surface.c, surface.screen_num) {
             cfg.make_frugal();
         }
         let font = core::find_font(cfg.font_path.as_deref());

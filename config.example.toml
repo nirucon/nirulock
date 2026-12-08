@@ -67,6 +67,11 @@ prompt_echo = "count"
 # screen in a shared place does not name the machine.
 show_hostname = false
 
+# On battery (NIRUWM's frugal mode) the lock looks as it does on the charger.
+# true shows a still scene on battery instead: an animated layout becomes
+# minimal, without the spectrum or quotes, and with reduced motion.
+battery_saver = false
+
 # Optional: use a specific runic font. The runic layout omits its ornament if
 # no rune font is available; it never draws missing-glyph boxes.
 # rune_font_path = "/usr/share/fonts/truetype/noto/NotoSansRunic-Regular.ttf"

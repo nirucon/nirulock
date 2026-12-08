@@ -42,7 +42,7 @@ HELPER
 chmod +x "$TEST/bin/cava"
 # A free display (never one this script did not start) and a private HOME
 # and XDG tree: nothing of the user's is read, and no pause music is found.
-n=96
+n=${XVFB_DISPLAY:-96}
 while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
 export PATH="$TEST/bin:$PATH" DISPLAY=":$n" HOME="$TEST/home"
 export XDG_CONFIG_HOME="$TEST/config" XDG_STATE_HOME="$TEST/state" XDG_DATA_HOME="$TEST/data"
@@ -188,6 +188,29 @@ else
 fi
 kill -0 "$LOCK" || fail "the lock exited"
 printf 'PASS: the demo animates frugally\n'
+
+# Frugal mode (on battery, _NIRUX_FRUGAL = "1" on the root): the demo still
+# animates by default; only battery_saver = true makes it a still scene.
+kill "$LOCK"; wait "$LOCK" 2>/dev/null || :; LOCK=
+xprop -root -f _NIRUX_FRUGAL 8s -set _NIRUX_FRUGAL 1
+PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-frugal.log" 2>&1 & LOCK=$!
+sleep 3
+kill -0 "$LOCK" || { cat "$TEST/lock-frugal.log"; exit 1; }
+frugal_frames=$(frames)
+printf 'demo on battery: %s distinct frames of 5\n' "$frugal_frames"
+[ "$frugal_frames" -ge 4 ] || fail "on battery the demo did not animate by default"
+kill "$LOCK"; wait "$LOCK" 2>/dev/null || :; LOCK=
+printf 'layout = "demo"\nbattery_saver = true\n' > "$TEST/config/niruui/lock.toml"
+PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-frugal-saver.log" 2>&1 & LOCK=$!
+sleep 3
+kill -0 "$LOCK" || { cat "$TEST/lock-frugal-saver.log"; exit 1; }
+saver_frames=$(frames)
+printf 'demo on battery with battery_saver: %s distinct frames of 5\n' "$saver_frames"
+# Still; two when the clock turns a minute in between.
+[ "$saver_frames" -le 2 ] || fail "battery_saver = true did not keep the lock still on battery"
+xprop -root -remove _NIRUX_FRUGAL
+kill -0 "$LOCK" || fail "the lock exited"
+printf 'PASS: on battery the full look by default, a still scene with battery_saver\n'
 
 # The attract layout without a sound server: the game plays itself at about
 # 25 frames a second, frugally, and with the display off it stops drawing.

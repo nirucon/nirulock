@@ -172,6 +172,10 @@ pub struct Config {
     /// Draw the machine's hostname under the clock. Off by default, so a
     /// locked screen in a shared place does not name the machine.
     pub show_hostname: bool,
+    /// On battery (NIRUWM's frugal mode, `_NIRUX_FRUGAL` = "1" on the root),
+    /// show a still scene ([`Config::make_frugal`]). Off by default: the
+    /// chosen look runs on battery as it does on the charger.
+    pub battery_saver: bool,
     /// `[pause_music]`: NIRUX music or SID tunes while locked (on by default, for manual locks).
     pub pause_music: crate::music::Settings,
     /// `[motion] reduced` in the appearance contract: layouts that animate
@@ -353,6 +357,7 @@ impl Default for Config {
             prompt_echo: Echo::Count,
             lock_timeout_minutes: 0,
             show_hostname: false,
+            battery_saver: false,
             pause_music: crate::music::Settings::default(),
             reduced_motion: false,
         }
@@ -482,6 +487,9 @@ impl Config {
         if let Some(enabled) = v.get("show_hostname").and_then(|x| x.as_bool()) {
             cfg.show_hostname = enabled;
         }
+        if let Some(enabled) = v.get("battery_saver").and_then(|x| x.as_bool()) {
+            cfg.battery_saver = enabled;
+        }
         if let Some(table) = v.get("pause_music") {
             cfg.pause_music = crate::music::Settings::from_value(table)?;
         }
@@ -546,7 +554,8 @@ impl Config {
     /// What the panel shows. In `ascii-cava`, `auto` means the spectrum
     /// while music plays and nothing otherwise: the banner already fills the
     /// screen, so no quote competes with it.
-    /// Frugal mode (on battery): a still scene. The clock layouts stay as
+    /// Frugal mode (on battery, only with `battery_saver = true`): a still
+    /// scene. The clock layouts stay as
     /// chosen; an animated one (the demos, the radio, the board, the
     /// banners, the spectrum) becomes `minimal`. No spectrum or quote panel,
     /// and reduced motion.
@@ -571,7 +580,7 @@ impl Config {
 
     pub fn describe(&self) -> String {
         format!(
-            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\npause music: {}",
+            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\npause music: {}",
             config_file().display(),
             self.font_size,
             self.font_path.as_deref().unwrap_or("auto"),
@@ -583,6 +592,7 @@ impl Config {
             self.rune_font_path.as_deref().unwrap_or("auto"),
             self.lock_timeout_minutes,
             if self.show_hostname { "on" } else { "off" },
+            if self.battery_saver { "on" } else { "off" },
             self.pause_music.describe(),
         )
     }
@@ -725,6 +735,20 @@ mod tests {
                 && err.contains("hacker"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn battery_saver_is_opt_in() {
+        assert!(!Config::default().battery_saver);
+        let c = |text: &str| Config::from_value(&text.parse().unwrap()).unwrap();
+        assert!(!c("").battery_saver);
+        assert!(c("battery_saver = true").battery_saver);
+        assert!(!c("battery_saver = false").battery_saver);
+        // Like the other switches, a value that is not a boolean is ignored.
+        assert!(!c("battery_saver = \"yes\"").battery_saver);
+        assert!(Config::default()
+            .describe()
+            .contains("\nbattery saver: off\n"));
     }
 
     #[test]

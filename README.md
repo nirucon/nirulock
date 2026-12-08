@@ -539,6 +539,7 @@ visual = "auto"            # auto, music, cava, quotes, none
 quotes = ["*"]             # collections by name; * and ? patterns
 prompt_echo = "count"      # count: one * per character (at most 32 shown); pulse: hide the length
 show_hostname = false      # true: show the machine name under the clock
+battery_saver = false      # true: a still, simpler lock screen on battery
 font_size = 22.0
 # font_path = "/path/to/font.ttf"
 # rune_font_path = "/path/to/runic.ttf"

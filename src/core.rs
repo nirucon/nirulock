@@ -18,7 +18,8 @@ use x11rb::{
 pub use nirukit::retro::text::TextRenderer;
 
 /// Frugal mode: NIRUWM's session daemon sets the root property
-/// `_NIRUX_FRUGAL` to "1" on battery; the lock then shows a still scene.
+/// `_NIRUX_FRUGAL` to "1" on battery; with `battery_saver = true` the lock
+/// then shows a still scene.
 /// The atom is only looked up, never created.
 pub fn frugal(c: &RustConnection, screen_num: usize) -> bool {
     let Some(root) = c.setup().roots.get(screen_num).map(|s| s.root) else {

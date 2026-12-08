@@ -3,9 +3,19 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
-## Unreleased (b-tidy)
+## Unreleased (b-tidy, frugal-opt)
 
-Version 0.39.1. Tests only; the program itself is unchanged.
+Version 0.39.1.
+
+- **The full look on battery too** (owner decision 2026-12-08). Until now
+  frugal mode (`_NIRUX_FRUGAL` = "1" on the root, set by NIRUWM on battery)
+  always made the lock screen a still scene. That is now opt-in:
+  `battery_saver = true` in lock.toml (or NIRUSETTINGS > Lock screen)
+  brings the still scene on battery back. The default is `false`: the
+  chosen layout, spectrum and motion run as on the charger. `--config`
+  lists the key. Without frugal mode nothing changes.
+  `tests/resource-check.sh` checks both cases with the demo layout, and its
+  Xvfb display can be chosen with `XVFB_DISPLAY`.
 
 - Tests: every test that starts helpers (Xvfb, dbus-daemon, dbus-monitor,
   fixtures) runs in a process group of its own (`tests/pgroup.sh`, with
