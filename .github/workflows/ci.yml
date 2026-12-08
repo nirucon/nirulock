@@ -53,7 +53,7 @@ jobs:
           sudo useradd -M -s /bin/sh composer
           printf 'composer:Aé´^~¨12\n' | sudo chpasswd
           install -d -m 755 /tmp/nirulock-compose
-          install -m 755 target/release/nirulock tests/compose-unlock.sh /tmp/nirulock-compose/
+          install -m 755 target/release/nirulock tests/compose-unlock.sh tests/pgroup.sh /tmp/nirulock-compose/
           sudo -u composer env LANG=C.UTF-8 sh /tmp/nirulock-compose/compose-unlock.sh /tmp/nirulock-compose/nirulock :91
           sudo -u composer env LANG=en_US.UTF-8 sh /tmp/nirulock-compose/compose-unlock.sh /tmp/nirulock-compose/nirulock :91
       - name: CAVA stops repainting in silence
