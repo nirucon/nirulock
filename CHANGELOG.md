@@ -3,6 +3,30 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.39.2 (2026-12-09)
+
+- **A busy desktop no longer stops the lock.** An application holding the
+  pointer or keyboard grab (an open Thunderbird, Firefox or GTK menu, a
+  drag) made the lock fail at once with "cannot grab pointer:
+  ALREADY_GRABBED", and the desktop stayed open. NIRULOCK now keeps trying
+  for 5 seconds with a growing pause and asks the holder to let go in
+  rising order of force: it releases mouse buttons that are down and then
+  presses Escape (both through XTest), and then unmaps open popups
+  (override-redirect menus, dropdowns, tooltips, drag icons and input-only
+  grab windows; never docks, the bar or notifications). X ends a grab
+  whose window is no longer viewable. No program is killed. When the grab
+  still cannot be taken the lock fails as before, says which grab and why,
+  and gives the window manager its keyboard back. Found on a detached
+  NIRUREMOTE own desktop.
+- **`nirulock --check-password`** reads one line from standard input and
+  checks it with PAM (the nirulock service) for the account of the
+  process: exit 0 accepted, 1 refused, 2 error. Nothing is shown or
+  locked. NIRUREMOTE 0.3.2 uses it before it shows an own desktop whose
+  lock could not be confirmed.
+- Tests: an open popup menu holding both grabs is broken and the lock gets
+  ready; a root grab that ignores Escape makes the lock fail after its
+  patience without readiness; CI checks `--check-password` against PAM.
+
 ## 0.39.1 (2026-12-08)
 
 - **The full look on battery too** (owner decision 2026-12-08). Until now

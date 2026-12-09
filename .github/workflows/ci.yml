@@ -31,6 +31,8 @@ jobs:
           cat > /tmp/lock-test.sh <<'INNER'
           cd /home/tester
           export HOME=/home/tester DISPLAY=:90
+          if printf 'wrongpass\n' | ./bin/nirulock --check-password; then echo "FAIL check-password accepted a wrong password"; exit 1; else echo "OK   check-password refuses a wrong password"; fi
+          if printf 'secret123\n' | ./bin/nirulock --check-password; then echo "OK   check-password accepts the password"; else echo "FAIL check-password refused the password"; exit 1; fi
           Xvfb :90 -screen 0 800x600x24 -nolisten tcp &
           sleep 1.5
           ./bin/nirulock > lock.log 2>&1 &

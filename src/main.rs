@@ -25,6 +25,7 @@ mod config;
 mod core;
 mod demo;
 mod display;
+mod grabs;
 mod hacker;
 mod jussi;
 mod keyboard;
@@ -421,10 +422,10 @@ impl Lock {
         lock.tell_wm_locked(true)?;
         lock.wm_notified = true;
         lock.release_overlays()?;
-        lock.grab_pointer()?;
-        // Above everything from the first frame: the bar and any
-        // override-redirect window are already on screen when a lock starts.
-        lock.grab_input()?;
+        // Both grabs, with up to five seconds of patience: an application
+        // with an open menu holds the pointer and keyboard, and is asked to
+        // let go (see grabs.rs). A lock that cannot take them fails loudly.
+        lock.grab_all()?;
         lock.watch_stacking()?;
         lock.keep_on_top()?;
         lock.update_prompt_area();
@@ -618,60 +619,27 @@ impl Lock {
         Err("the launcher did not release its input grab; lock was not established".into())
     }
 
-    fn grab_pointer(&self) -> Result<()> {
+    /// Take the pointer and keyboard grabs (see [`grabs::acquire`]).
+    fn grab_all(&self) -> Result<()> {
         let root = self.surface.c.setup().roots[self.surface.screen_num].root;
-        let deadline = Instant::now() + Duration::from_millis(800);
-        loop {
-            let reply = self
-                .surface
-                .c
-                .grab_pointer(
-                    true,
-                    root,
-                    EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE | EventMask::POINTER_MOTION,
-                    GrabMode::ASYNC,
-                    GrabMode::ASYNC,
-                    x11rb::NONE,
-                    x11rb::NONE,
-                    x11rb::CURRENT_TIME,
-                )?
-                .reply()?;
-            if reply.status == GrabStatus::SUCCESS {
-                self.surface.c.flush()?;
-                return Ok(());
-            }
-            if Instant::now() >= deadline {
-                return Err(format!("cannot grab pointer: {:?}", reply.status).into());
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    }
-
-    /// Acquire a verified active keyboard grab after notifying the WM.
-    fn grab_input(&self) -> Result<()> {
-        let root = self.surface.c.setup().roots[self.surface.screen_num].root;
-        // Give a WM handling the release request time to let go. A queued
-        // request is not a successful grab: inspect the actual server reply.
-        for _ in 0..100 {
-            let reply = self
-                .surface
-                .c
-                .grab_keyboard(
-                    false,
-                    root,
-                    x11rb::CURRENT_TIME,
-                    GrabMode::ASYNC,
-                    GrabMode::ASYNC,
-                )?
-                .reply()?;
-            if reply.status == GrabStatus::SUCCESS {
+        let mut trace = |line: &str| self.trace(line);
+        match grabs::acquire(
+            &self.surface.c,
+            root,
+            self.surface.win,
+            grabs::PATIENCE,
+            &mut trace,
+        ) {
+            Ok(()) => {
                 self.trace("input grabbed");
-                return Ok(());
+                Ok(())
             }
-            std::thread::sleep(Duration::from_millis(20));
+            Err(e) => {
+                self.trace(&e);
+                let _ = self.tell_wm_locked(false);
+                Err(e.into())
+            }
         }
-        let _ = self.tell_wm_locked(false);
-        Err("cannot acquire keyboard; lock was not established".into())
     }
 
     /// Raise the lock window over everything and make it full screen again.
@@ -1920,7 +1888,14 @@ fn prompt_line(hostname: &str, word: &str) -> String {
     }
 }
 
-const USAGE: &str = "Usage: nirulock [--lock] [--reason REASON] | --version | --config | --help
+const USAGE: &str =
+    "Usage: nirulock [--lock] [--reason REASON] | --check-password | --version | --config | --help
+
+  --check-password read one line from standard input and check it as this
+                   account's password with PAM (the nirulock service), as
+                   the lock screen does. Exit 0: accepted, 1: refused,
+                   2: error. Nothing is shown or locked. NIRUREMOTE uses it
+                   for a desktop whose lock could not be confirmed.
 
   --reason REASON  why the screen is locked: manual, idle, suspend, script or
                    session (also read from NIRULOCK_REASON; the argument wins).
@@ -1933,6 +1908,7 @@ enum Command {
     Version,
     Config,
     Help,
+    CheckPassword,
     /// Lock, with the `--reason` argument if one was given.
     Lock(Option<String>),
 }
@@ -1944,6 +1920,7 @@ fn parse_args(args: &[String]) -> std::result::Result<Command, String> {
         Some("--version") if args.len() == 1 => return Ok(Command::Version),
         Some("--config") if args.len() == 1 => return Ok(Command::Config),
         Some("--help" | "-h") if args.len() == 1 => return Ok(Command::Help),
+        Some("--check-password") if args.len() == 1 => return Ok(Command::CheckPassword),
         _ => {}
     }
     let mut reason = None;
@@ -1979,6 +1956,7 @@ fn main() {
     match command {
         Command::Version => println!("NIRULOCK {}", env!("CARGO_PKG_VERSION")),
         Command::Help => println!("{USAGE}"),
+        Command::CheckPassword => std::process::exit(check_password()),
         Command::Config => match config::Config::load() {
             Ok(c) => println!("{}", c.describe()),
             Err(e) => {
@@ -2005,6 +1983,52 @@ fn main() {
             }
         }
     }
+}
+
+/// `--check-password`: one line from standard input, checked with PAM for
+/// the account of this process. The buffer is wiped; nothing is logged.
+fn check_password() -> i32 {
+    use std::io::Read;
+    use zeroize::Zeroize;
+    let user = match pam::current_user() {
+        Ok(user) => user,
+        Err(e) => {
+            eprintln!("nirulock: {e}");
+            return 2;
+        }
+    };
+    let mut raw = Vec::with_capacity(512);
+    let read = std::io::stdin().take(4096).read_to_end(&mut raw);
+    if read.is_err() {
+        raw.zeroize();
+        eprintln!("nirulock: cannot read the password");
+        return 2;
+    }
+    let end = raw.iter().position(|b| *b == b'\n').unwrap_or(raw.len());
+    let mut line = raw[..end].to_vec();
+    raw.zeroize();
+    if line.last() == Some(&b'\r') {
+        line.pop();
+    }
+    let code = match std::str::from_utf8(&line) {
+        Ok("") => 1,
+        Ok(password) => match pam::authenticate(&user, password) {
+            Ok(outcome) if outcome.accepted => 0,
+            Ok(outcome) => {
+                if let Some(message) = outcome.message {
+                    eprintln!("nirulock: {message}");
+                }
+                1
+            }
+            Err(e) => {
+                eprintln!("nirulock: {e}");
+                2
+            }
+        },
+        Err(_) => 1,
+    };
+    line.zeroize();
+    code
 }
 
 /// Set in the locker the supervisor starts; the locker itself never sees it
@@ -2238,6 +2262,11 @@ mod tests {
         assert_eq!(parse_args(&args(&["--version"])), Ok(Command::Version));
         assert_eq!(parse_args(&args(&["--config"])), Ok(Command::Config));
         assert_eq!(parse_args(&args(&["--help"])), Ok(Command::Help));
+        assert_eq!(
+            parse_args(&args(&["--check-password"])),
+            Ok(Command::CheckPassword)
+        );
+        assert!(parse_args(&args(&["--check-password", "--lock"])).is_err());
         assert!(parse_args(&args(&["--unlock"])).is_err());
     }
 

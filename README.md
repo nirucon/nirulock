@@ -18,6 +18,15 @@ It also publishes `_NIRU_LOCK_READY` once its grabs are verified, which is what
 NIRUWM's lock-then-suspend relies on, so the machine never suspends with an
 unlocked screen.
 
+An application that holds the grabs (an open menu, a drag) does not stop the
+lock: NIRULOCK tries for 5 seconds, releases held mouse buttons, presses Escape
+and then unmaps open popup menus so X ends their grabs. It never kills a
+program; if the grabs still cannot be taken it fails and says why.
+
+`nirulock --check-password` checks one line from standard input with PAM, as
+the lock screen does (exit 0 accepted, 1 refused, 2 error). NIRUREMOTE uses it
+before it shows an own desktop whose lock could not be confirmed.
+
 ## Features
 
 - PAM-only unlock for the process owner; it refuses to start rather than fall

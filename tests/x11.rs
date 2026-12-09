@@ -6,6 +6,7 @@ use std::{
 use x11rb::{
     connection::Connection,
     protocol::{randr::ConnectionExt as _, xproto::*, Event},
+    wrapper::ConnectionExt as _,
 };
 
 struct Running(Child);
@@ -14,6 +15,126 @@ impl Drop for Running {
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
+}
+
+fn wait_exit(lock: &mut Running, limit: Duration) -> Option<std::process::ExitStatus> {
+    let until = Instant::now() + limit;
+    loop {
+        if let Some(status) = lock.0.try_wait().unwrap() {
+            return Some(status);
+        }
+        if Instant::now() >= until {
+            return None;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The window `_NIRU_LOCK_READY` names, waiting up to `limit` for it.
+fn wait_ready(
+    c: &x11rb::rust_connection::RustConnection,
+    root: Window,
+    limit: Duration,
+) -> Option<Window> {
+    let atom = c
+        .intern_atom(false, b"_NIRU_LOCK_READY")
+        .unwrap()
+        .reply()
+        .unwrap()
+        .atom;
+    let until = Instant::now() + limit;
+    loop {
+        let ready = c
+            .get_property(false, root, atom, AtomEnum::WINDOW, 0, 1)
+            .unwrap()
+            .reply()
+            .unwrap()
+            .value32()
+            .and_then(|mut v| v.next())
+            .filter(|w| c.get_window_attributes(*w).unwrap().reply().is_ok());
+        if ready.is_some() || Instant::now() >= until {
+            return ready;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// A popup menu window of this connection, mapped, holding the pointer and
+/// keyboard grabs, as a toolkit menu (Thunderbird, Firefox, GTK) does.
+fn popup_with_grabs(c: &x11rb::rust_connection::RustConnection, root: Window) -> Window {
+    let atom = |n: &[u8]| c.intern_atom(false, n).unwrap().reply().unwrap().atom;
+    let popup = c.generate_id().unwrap();
+    c.create_window(
+        0,
+        popup,
+        root,
+        40,
+        40,
+        200,
+        240,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        0,
+        &CreateWindowAux::new()
+            .override_redirect(1)
+            .background_pixel(0x336699)
+            .event_mask(EventMask::STRUCTURE_NOTIFY),
+    )
+    .unwrap();
+    c.change_property32(
+        PropMode::REPLACE,
+        popup,
+        atom(b"_NET_WM_WINDOW_TYPE"),
+        AtomEnum::ATOM,
+        &[atom(b"_NET_WM_WINDOW_TYPE_POPUP_MENU")],
+    )
+    .unwrap();
+    c.map_window(popup).unwrap();
+    c.sync().unwrap();
+    let until = Instant::now() + Duration::from_secs(3);
+    while c
+        .get_window_attributes(popup)
+        .unwrap()
+        .reply()
+        .unwrap()
+        .map_state
+        != MapState::VIEWABLE
+    {
+        assert!(Instant::now() < until, "popup never mapped");
+        thread::sleep(Duration::from_millis(20));
+    }
+    let pointer = c
+        .grab_pointer(
+            false,
+            popup,
+            EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE,
+            GrabMode::ASYNC,
+            GrabMode::ASYNC,
+            x11rb::NONE,
+            x11rb::NONE,
+            x11rb::CURRENT_TIME,
+        )
+        .unwrap()
+        .reply()
+        .unwrap()
+        .status;
+    let keyboard = c
+        .grab_keyboard(
+            false,
+            popup,
+            x11rb::CURRENT_TIME,
+            GrabMode::ASYNC,
+            GrabMode::ASYNC,
+        )
+        .unwrap()
+        .reply()
+        .unwrap()
+        .status;
+    assert_eq!(
+        (pointer, keyboard),
+        (GrabStatus::SUCCESS, GrabStatus::SUCCESS)
+    );
+    popup
 }
 
 fn lock_window(c: &x11rb::rust_connection::RustConnection, root: Window) -> Window {
@@ -365,13 +486,11 @@ fn failed_keyboard_grab_never_displays_a_password_prompt() {
             );
         }
     }
-    thread::sleep(Duration::from_secs(2));
-    assert!(!lock
-        .0
-        .try_wait()
-        .unwrap()
-        .expect("failed grab did not terminate startup")
-        .success());
+    // The lock tries for five seconds (asking the holder to let go) and
+    // then gives up, never showing the prompt.
+    let status = wait_exit(&mut lock, Duration::from_secs(9))
+        .expect("failed grab did not terminate startup");
+    assert!(!status.success());
     connection.ungrab_keyboard(x11rb::CURRENT_TIME).unwrap();
     connection.flush().unwrap();
 }
@@ -602,4 +721,132 @@ fn text_is_centred_by_its_ink_and_the_entry_never_moves() {
         "{message:?}"
     );
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+/// An application menu holds the pointer and keyboard (the NIRUREMOTE own
+/// desktop case: Thunderbird with a menu open). The lock must still lock:
+/// it unmaps the popup, which ends its grabs, and publishes readiness.
+#[test]
+#[ignore = "requires isolated X server and font"]
+fn an_open_menu_holding_the_grabs_does_not_stop_the_lock() {
+    let (c, screen) = x11rb::connect(None).unwrap();
+    let root = c.setup().roots[screen].root;
+    let popup = popup_with_grabs(&c, root);
+    let mut lock = Running(
+        Command::new(env!("CARGO_BIN_EXE_nirulock"))
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let ready = wait_ready(&c, root, Duration::from_secs(9));
+    assert!(
+        lock.0.try_wait().unwrap().is_none(),
+        "the lock gave up although the grab could be broken"
+    );
+    assert!(ready.is_some(), "the lock never published readiness");
+    assert_eq!(
+        c.get_window_attributes(popup)
+            .unwrap()
+            .reply()
+            .unwrap()
+            .map_state,
+        MapState::UNMAPPED,
+        "the grabbing popup is still mapped"
+    );
+    // The lock now owns the pointer: this client cannot take it back.
+    let again = c
+        .grab_pointer(
+            false,
+            root,
+            EventMask::BUTTON_PRESS,
+            GrabMode::ASYNC,
+            GrabMode::ASYNC,
+            x11rb::NONE,
+            x11rb::NONE,
+            x11rb::CURRENT_TIME,
+        )
+        .unwrap()
+        .reply()
+        .unwrap()
+        .status;
+    assert_eq!(again, GrabStatus::ALREADY_GRABBED);
+    let _ = lock.0.kill();
+    let _ = lock.0.wait();
+    // The locker child ends on its parent's death; wait until its grabs
+    // are gone so the next test starts on a free display.
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        let status = c
+            .grab_keyboard(
+                false,
+                root,
+                x11rb::CURRENT_TIME,
+                GrabMode::ASYNC,
+                GrabMode::ASYNC,
+            )
+            .unwrap()
+            .reply()
+            .unwrap()
+            .status;
+        if status == GrabStatus::SUCCESS {
+            c.ungrab_keyboard(x11rb::CURRENT_TIME).unwrap();
+            c.flush().unwrap();
+            break;
+        }
+        assert!(Instant::now() < until, "the killed lock kept its grab");
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// A client that grabs the pointer on the root window and ignores Escape
+/// cannot be made to let go (it is never killed). The lock must then fail
+/// visibly, within its patience, and never claim readiness.
+#[test]
+#[ignore = "requires isolated X server and font"]
+fn a_grab_that_cannot_be_broken_fails_without_readiness() {
+    let (c, screen) = x11rb::connect(None).unwrap();
+    let root = c.setup().roots[screen].root;
+    let status = c
+        .grab_pointer(
+            false,
+            root,
+            EventMask::BUTTON_PRESS,
+            GrabMode::ASYNC,
+            GrabMode::ASYNC,
+            x11rb::NONE,
+            x11rb::NONE,
+            x11rb::CURRENT_TIME,
+        )
+        .unwrap()
+        .reply()
+        .unwrap()
+        .status;
+    assert_eq!(status, GrabStatus::SUCCESS);
+    let started = Instant::now();
+    let mut lock = Running(
+        Command::new(env!("CARGO_BIN_EXE_nirulock"))
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let status = wait_exit(&mut lock, Duration::from_secs(12)).expect("the lock never gave up");
+    assert!(!status.success());
+    assert!(
+        started.elapsed() >= Duration::from_secs(4),
+        "the lock gave up before trying for its patience: {:?}",
+        started.elapsed()
+    );
+    let mut stderr = String::new();
+    use std::io::Read;
+    lock.0
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
+    assert!(stderr.contains("cannot grab pointer"), "{stderr}");
+    assert!(wait_ready(&c, root, Duration::from_millis(10)).is_none());
+    c.ungrab_pointer(x11rb::CURRENT_TIME).unwrap();
+    c.flush().unwrap();
 }
