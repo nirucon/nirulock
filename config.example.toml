@@ -2,7 +2,7 @@
 # font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 font_size = 22.0
 
-# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | cava | minimal | terminal | runic | corner
+# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | cava | minimal | terminal | runic | corner
 # ascii-cava (the default, "NIRUX ascii"): the NIRUX banner typed out slowly
 # on every screen like an old terminal, "A MINIMAL X11 DESKTOP" and a blinking
 # cursor under it, in the theme's accent colour; the CAVA spectrum, as wide as
@@ -35,6 +35,16 @@ font_size = 22.0
 # sniffer, a dot-matrix clock, a quote, a signal that follows the music)
 # with an ENTER PASSPHRASE: prompt, all in the theme's accent. [motion]
 # reduced keeps it still.
+# hifi: a 1970s hi-fi rack: two VU needles follow the left and right
+# channel from NIRUAUVI with real meter ballistics, PEAK lamps light on loud
+# peaks, and the cassette's reels turn while music plays; still in silence.
+# Without NIRUAUVI the needles rest.
+# board: a split-flap departure board: the date and clock, AWAY SINCE, NOW
+# PLAYING, NEXT (your next meeting from NIRUBAR's calendars) and a quote;
+# private by default, see [board] below.
+# noir: a 1940s film noir room in black and white: rain on the window, the
+# blinds' stripes, a passing car's lights, a quote typed on the wall; silent
+# unless [noir] rain_sound = true.
 # cava: a large clock above the spectrum or a quote.
 layout = "ascii-cava"
 visualizer = true
@@ -118,6 +128,23 @@ stop_on_display_off = true
 # that gives no reason). Leave it out for the default, ["manual"]. To play
 # for automatic locks too: on = ["manual", "idle", "suspend"]
 on = ["manual"]
+
+# The board layout.
+[board]
+# false (the default): only times and generic words ("MEETING 14:00",
+# "MUSIC PLAYING"), never a meeting's title or a track's name. true: the
+# titles too.
+show_details = false
+# true: the flaps rattle quietly when a row changes (only while the display
+# is on). Off by default.
+flap_sound = false
+
+# The noir layout.
+[noir]
+# true: a quiet rain loop while locked, in place of the pause music and
+# under its rules ([pause_music] on, stops on unlock and with the display).
+# Never SID. Off by default: the room is silent.
+rain_sound = false
 
 [palette]
 background = "000000"

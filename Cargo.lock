@@ -175,6 +175,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "itoa"
+version = "1.0.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
 name = "js-sys"
 version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -219,19 +225,22 @@ dependencies = [
 
 [[package]]
 name = "nirukit"
-version = "0.9.0"
-source = "git+https://github.com/nirucon/nirukit?tag=v0.9.0#bc0e2b82e665ff5f8458d753949e36d023045470"
+version = "0.10.0"
+source = "git+https://github.com/nirucon/nirukit?tag=v0.10.0#bc43ae559f44047c0848fef04d68a238cb6aeab9"
 dependencies = [
  "ab_glyph",
+ "chrono",
  "libc",
  "niruauvi-core",
+ "serde",
+ "serde_json",
  "toml",
  "x11rb",
 ]
 
 [[package]]
 name = "nirulock"
-version = "0.41.0"
+version = "0.42.0"
 dependencies = [
  "ab_glyph",
  "chrono",
@@ -349,6 +358,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.157"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+dependencies = [
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
 ]
 
 [[package]]
@@ -591,3 +613,9 @@ name = "zeroize"
 version = "1.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b97154e67e32c85465826e8bcc1c59429aaaf107c1e4a9e53c8d8ccd5eff88d0"
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"

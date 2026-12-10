@@ -10,7 +10,7 @@
 # programs.
 set -eu
 
-VERSION="0.41.0"
+VERSION="0.42.0"
 REPO="${NIRULOCK_REPO:-nirucon/nirulock}"
 BIN="nirulock"
 PREFIX="${NIRULOCK_PREFIX:-$HOME/.local}"

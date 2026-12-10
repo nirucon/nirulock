@@ -37,7 +37,7 @@ before it shows an own desktop whose lock could not be confirmed.
   (`[SE] password:`) when more than one layout is configured.
 - Real XKB input via libxkbcommon (dead keys, AltGr, keypad, compose), loaded
   at run time with a built-in fallback.
-- Thirteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `cava`, `minimal`, `terminal`, `runic` and `corner`.
+- Sixteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `cava`, `minimal`, `terminal`, `runic` and `corner`.
 - `visual = "auto"`: CAVA spectrum only while music plays, otherwise rotating
   quotes; CAVA and audio monitoring stop completely with the display off.
 - Password-length hiding with `prompt_echo = "pulse"`.
@@ -146,6 +146,9 @@ Choose one with `layout`:
 | `jussi` | A 1950s radio broadcast: a valve radio warms up, its needle sweeps the stations and settles on Stockholm while the green magic eye closes, and a portrait of Jussi Björling comes in line by line as a halftone print above it, then rests; NIRUX's O helga natt plays as the pause music when installed; the prompt on black below |
 | `bbs` | NIRUX BBS: the modem dials a bulletin board and its ANSI screen arrives at 14400 bps: an ANSI Yggdrasil, the NIRUX logo, the system box, a quote as the message of the day, the tune, and a `LOGIN:` and `PASSWORD:` prompt; a SID style modem handshake starts the pause music |
 | `hacker` | The NIRUX intrusion console, a hacker's terminal of the films left running: it boots fast (ICE, handshake, trace, hex dump, progress bars), then settles into panes: a hex dump, a trace across a wire-frame globe of the nine realms, a packet sniffer, a dot-matrix clock, a quote as the intercepted message of the day, a signal that follows the music, and `ENTER PASSPHRASE:`; ACCESS DENIED flashes with a glitch |
+| `hifi` | A 1970s hi-fi rack: two VU meters whose needles follow the left and right channel (from NIRUAUVI) with real meter ballistics and peak lamps, and a cassette deck whose reels turn while music plays; still in silence; the prompt on black below |
+| `board` | A split-flap departure board: the date and clock, AWAY SINCE, NOW PLAYING, NEXT (your next meeting from NIRUBAR's calendars) and a quote, the letters falling in a short cascade when a row changes; only times and generic words by default (`[board]`); the prompt below |
+| `noir` | A 1940s film noir room in black and white: rain runs down the window, the blinds throw their stripes on the wall, now and then a passing car's lights sweep across, and a quote is typed out on the wall; film grain and a soft vignette; silent unless `[noir] rain_sound = true`; the prompt below |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
 | `minimal` | Centred clock, lock state, away time and prompt |
 | `terminal` | Left-aligned monospace screen with a `~$ lock` line |
@@ -468,6 +471,104 @@ minute), nothing with reduced motion, and about 10 MB of memory. With the
 display off nothing is drawn. The text screen is shown at the largest whole
 scale that fits each monitor (twice at 1920x1080), on every monitor.
 
+### The hifi layout
+
+![The hifi layout](docs/screenshots/hifi.png)
+
+`layout = "hifi"` is a 1970s hi-fi rack in the theme's colours, an
+original design with no real brand: a stereo amplifier with two backlit VU
+meters, PEAK lamps, a POWER lamp and two knobs, and under it a cassette
+deck with a tape counter, a PLAY lamp and piano keys.
+
+The needles follow the left and right channel of what plays. The levels
+come from NIRUAUVI's shared service (`niruauvi`, the same one the spectrum
+uses), placed on the audio's own time line and sampled on an even 60 fps
+clock. Each needle moves like a real VU meter: it takes about 300 ms to
+reach a new level, overshoots by about 1 %, and rests on its pin at the
+left. 0 VU is -14 dBFS RMS; the PEAK lamp lights for a peak above -2 dBFS,
+holds briefly and fades. While music plays the PLAY key is down, its lamp
+is lit and the reels turn at a constant tape speed (the full reel slower);
+the counter counts. The cassette label shows the pause music's tune when
+the lock plays one.
+
+In silence nothing moves and nothing is drawn: the needles rest, the reels
+stop, and the lock waits without waking until sound returns. Without
+NIRUAUVI (not installed, or `spectrum_source = "cava"`) the needles stay on
+their pins: CAVA's spectrum is mono and is never shown as two channels. The
+reels still follow the audio detector. A failed attempt lights the PEAK
+lamps and the POWER lamp in the warning colour. `[motion] reduced` and the
+battery saver keep the rack still.
+
+Only the parts that move are drawn again: a thin strip along each needle,
+the lamps, the reels and the counter. In Xvfb at 1920x1080 the lock used
+no CPU at all in silence and about 10 % of one core while music played
+(needles at 60 fps), with frames 16.67 ms apart (5th to 95th percentile
+16.63 to 16.70 ms).
+
+### The board layout
+
+![The board layout](docs/screenshots/board.png)
+
+`layout = "board"` is a mechanical split-flap departure board: eight rows
+of 32 flaps in a dark housing. The rows:
+
+- NIRUX, the date (`THU 10 DEC`, `TOR 10 DEC` in Swedish) and the clock;
+- AWAY SINCE: the time the lock started;
+- NOW PLAYING: `MUSIC PLAYING` while music plays (the lock's own pause
+  music or anything else), `-` otherwise;
+- NEXT: the next timed event from the calendars NIRUBAR shows
+  (`~/.config/nirubar/calendars.toml`), as `MEETING 14:00`, or
+  `MEETING TUE 09:00` on another day, from NIRUBAR's cache (the lock never
+  fetches a calendar or reads its address); `-` without one;
+- a quote from your collections, with its source, changed every three
+  minutes.
+
+When a row changes, its flaps fall letter by letter in a short cascade
+from the left, each passing a few characters of its drum before it stops
+on the new one, with a soft shading as a flap turns. The labels follow the
+locale: Swedish (`BORTA SEDAN`, `SPELAS NU`, `NÄSTA`, `MÖTE 14:00`, `MUSIK
+SPELAS`) when `LC_ALL`, `LC_MESSAGES` or `LANG` starts with `sv`, English
+otherwise.
+
+Privacy: by default the board shows only times and generic words, never a
+meeting's title or a track's name. `[board] show_details = true` shows
+them (the next event's title, the tune, or the track an MPRIS player
+reports). `[board] flap_sound = true` lets the flaps rattle quietly when a
+row changes (off by default; only while the display is on).
+
+At rest the board costs nothing; the flaps are drawn at 60 fps only while
+they fall, and only the flaps that fall. A failed attempt turns the top
+row's letters to the warning colour. `[motion] reduced` and the battery
+saver set the flaps at once.
+
+### The noir layout
+
+![The noir layout](docs/screenshots/noir.png)
+
+`layout = "noir"` is a 1940s film noir frame in black and white, in the old
+Academy ratio: a dark office at night. Rain runs down the window: drops
+stick, slip and run, leaving wet trails, while the city glows blurred
+behind the glass and a hotel sign buzzes. Half-closed venetian blinds throw
+their stripes on the wall, and every 46 seconds or so a passing car's
+lights sweep slowly across the room. A quote is typed out on the wall key
+by key, with a typewriter's uneven rhythm and ink, held for a while, faded
+and followed by the next. A hat and a glass rest on the desk. The picture
+has film grain, a faint flicker, the odd speck of dust and a soft
+vignette; the theme only warms or cools its white. A failed attempt is a
+flash of lightning. The clock, prompt and away time sit below the frame.
+
+The room is silent. With `[noir] rain_sound = true` a quiet rain loop
+(synthesised, about -30 dBFS) plays while locked instead of the pause music,
+under the same rules: only for the lock reasons in `[pause_music] on` (by
+default a manual lock), it stops on unlock, when the display goes off and
+before suspend, and it never plays SID tunes.
+
+The film runs at 24 frames a second while the display is on: the grain
+changes every other frame and then the whole picture is drawn, in between
+only what moves (the glass, the text being typed, the passing light). In
+Xvfb at 1920x1080 that was about 7 to 18 % of one core. `[motion] reduced`
+and the battery saver show one still frame with the whole quote.
+
 ### Music or quotes
 
 `visual` decides what the `cava` and `ascii-cava` layouts show where the
@@ -542,7 +643,7 @@ Settings live in `~/.config/niruui/lock.toml` (XDG respected); see
 [config.example.toml](config.example.toml).
 
 ```toml
-layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, cava, minimal, terminal, runic, corner
+layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, cava, minimal, terminal, runic, corner
 visualizer = true
 visual = "auto"            # auto, music, cava, quotes, none
 quotes = ["*"]             # collections by name; * and ? patterns
@@ -560,6 +661,13 @@ shuffle = true             # false: natural order
 track_seconds = 180        # per SID tune without Songlengths.md5 (5 to 3600)
 stop_on_display_off = true
 on = ["manual"]            # lock reasons that play: manual, idle, suspend, script, session, unspecified
+
+[board]                    # the board layout
+show_details = false       # true: meeting titles and track names; false: times and generic words only
+flap_sound = false         # true: the flaps rattle quietly when a row changes
+
+[noir]                     # the noir layout
+rain_sound = false         # true: a quiet rain loop while locked (pause music rules, never SID)
 
 [palette]                  # optional overrides; normally the NIRUX theme decides
 background = "000000"

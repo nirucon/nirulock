@@ -353,6 +353,78 @@ instead of scanning the folder, exactly as the satie layout does with the
 Gymnopedie; the start gate, the lock reasons, Esc and the display-off stop
 work as for any pause music. Without it the folder plays as usual.
 
+## The hifi, board and noir layouts (`layout = "hifi"`, `"board"`, `"noir"`)
+
+The scenes are drawn by NIRUKIT (`nirukit::retro::{hifi, board, noir}`,
+shared with NIRUSCREENSAVER's scenes of the same names); `src/vintage.rs`
+places them and feeds them. Each monitor gets the scene at the largest
+scale that leaves room for the prompt block (at most 1.5, 1.7 and 1.4
+pixels a unit of the 1000x800, 1047x462 and 1000x730 scenes;
+`paint::arrange`); the other monitors show it centred without a prompt. A
+monitor too small for a scale of 0.18 shows the prompt alone.
+
+Frames: the board and the rack draw at 60 fps only while something moves,
+the film at 24 fps; frames sit on an even clock (each due one interval
+after the last, never in a burst after a delay) and the loop waits for the
+next one to the microsecond. At rest no frame is due and the loop sleeps
+until a minute changes, an X event, or a helper's wake-up (the audio
+detector, NIRUAUVI's first sound after silence, the quote loader, the
+calendar look-up, the media follower). With the display off no frame is
+drawn, the audio detector pauses, the NIRUAUVI connection and the media
+follower stop. `[motion] reduced` (and the battery saver, which keeps
+these three layouts rather than switching to `minimal`) draws still scenes.
+
+### hifi
+
+- Levels: NIRUAUVI's per-channel RMS and peak (`Hello` with no bands,
+  60 fps, stereo), sampled one presentation delay back on the capture time
+  line and interpolated between frames (`nirukit::retro::levels`). The
+  connection is made only while the audio detector hears a stream and the
+  display is on; a lost service is retried every 2 s. Without NIRUAUVI, or
+  with `spectrum_source = "cava"`, the needles rest.
+- Ballistics: a second-order meter movement (natural frequency 13.43 rad/s,
+  damping 0.81): 99 % of a step in about 290 ms, 1.3 % overshoot, simulated
+  in 2 ms steps so it is the same at any frame rate. 0 VU = -14 dBFS RMS,
+  full scale +3 VU. PEAK: above -2 dBFS, held 120 ms, faded over 250 ms.
+- Reels: they turn while the detector hears music (`Playing`), spin up in
+  0.35 s and down in 0.22 s, at a constant tape speed.
+
+### board
+
+- Rows: header, AWAY SINCE, NOW PLAYING, NEXT, a quote over four rows;
+  32 flaps each (`board::lines`). A character the drum lacks becomes its
+  nearest drum letter or a blank.
+- Privacy: `[board] show_details = false` (default) shows `MUSIC PLAYING`
+  and `MEETING HH:MM`; `true` shows the tune, the MPRIS track (through
+  `playerctl --follow`, only while music plays and the display is on) and
+  the event's title.
+- NEXT: NIRUBAR's cache in `~/.cache/nirubar/calendar/` for the calendars
+  named in `~/.config/nirubar/calendars.toml` (their names only; the URL is
+  never read further), expanded with NIRUBAR's own recurrence rules; the
+  first timed event starting now or later within 8 days; looked up on a
+  thread at start and every 15 minutes; a cache older than 7 days is
+  ignored.
+- Flips: a changed flap passes at most 5 drum characters, 72 ms each; the
+  cascade starts at a row's first changed flap and moves 32 ms a column,
+  rows 110 ms apart.
+- `flap_sound`: a synthesised rattle (`$XDG_RUNTIME_DIR/nirukit/`), played
+  once per change with the first audio player, dying with the lock; its
+  stream is excluded from music detection.
+
+### noir
+
+- The film: 24 fps; grain, flicker and specks change every 2nd frame
+  (whole picture), in between the glass, the typed text and the light
+  patch only.
+- Quotes: from the collections in `quotes`, at most about 170 characters;
+  typed in 75 to 160 ms a key, slower after punctuation, held 50 s, faded
+  1.6 s, then the next.
+- `[noir] rain_sound = true`: `Rain on the window.wav` (24 s, synthesised,
+  written once to `$XDG_RUNTIME_DIR/nirukit/`) plays again and again as
+  this layout's pause music, under `[pause_music]`'s start, stop and lock
+  reason rules (`enabled` does not matter). Without it the layout plays
+  nothing, and never a SID tune.
+
 ## The bbs layout (`layout = "bbs"`)
 
 The screen is 80 columns by 30 rows of 8x16 character cells (a 640x480

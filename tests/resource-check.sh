@@ -325,3 +325,52 @@ awk -v c="$still_cpu" 'BEGIN { exit !(c <= 0.3) }' || fail "hacker CPU above 0.3
 rm -f "$TEST/config/niruwm/appearance.toml"
 kill -0 "$LOCK" || fail "the lock exited"
 printf 'PASS: the hacker console boots, stays calm, and keeps still with reduced motion\n'
+
+# hifi, board and noir without a sound server. The rack and the board are
+# drawn once and then rest (no frames, no wake-ups); the film keeps running
+# at its 24 fps, within a CPU budget; with reduced motion all three keep
+# still. (The hifi needles with sound need NIRUAUVI and a PipeWire: see
+# tests/scene-check.sh.)
+# The lock screen is the supervisor's child: measure that one.
+screen() { pgrep -n -P "$LOCK" nirulock || echo "$LOCK"; }
+away_from_minute() {
+  # The board's clock flips at a new minute: measure away from one.
+  while [ "$(date +%S | sed 's/^0//')" -ge 44 ]; do sleep 1; done
+}
+for layout in hifi board noir; do
+  kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+  printf 'layout = "%s"\n' "$layout" > "$TEST/config/niruui/lock.toml"
+  away_from_minute
+  PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-$layout.log" 2>&1 & LOCK=$!
+  sleep 3
+  kill -0 "$LOCK" || { cat "$TEST/lock-$layout.log"; exit 1; }
+  run_cpu=$(cpu "$(screen)" 6)
+  run_frames=$(frames)
+  printf '%s: nirulock %s%% CPU, %s distinct frames of 5\n' "$layout" "$run_cpu" "$run_frames"
+  if [ "$layout" = noir ]; then
+    [ "$run_frames" -ge 3 ] || fail "the noir film did not run"
+    awk -v c="$run_cpu" 'BEGIN { exit !(c <= 40.0) }' || fail "noir CPU above 40%"
+  else
+    [ "$run_frames" -eq 1 ] || fail "the $layout layout repainted at rest"
+    awk -v c="$run_cpu" 'BEGIN { exit !(c <= 0.3) }' || fail "$layout CPU above 0.3% at rest"
+  fi
+  kill -0 "$LOCK" || fail "the lock exited"
+done
+mkdir -p "$TEST/config/niruwm"
+printf 'schema = 1\n[motion]\nreduced = true\n' > "$TEST/config/niruwm/appearance.toml"
+for layout in hifi board noir; do
+  kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+  printf 'layout = "%s"\n' "$layout" > "$TEST/config/niruui/lock.toml"
+  away_from_minute
+  PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-$layout.log" 2>&1 & LOCK=$!
+  sleep 3
+  kill -0 "$LOCK" || { cat "$TEST/lock-$layout.log"; exit 1; }
+  still_cpu=$(cpu "$(screen)" 6)
+  still_frames=$(frames)
+  printf '%s reduced: nirulock %s%% CPU, %s distinct frames of 5\n' "$layout" "$still_cpu" "$still_frames"
+  [ "$still_frames" -eq 1 ] || fail "the $layout layout moved with reduced motion"
+  awk -v c="$still_cpu" 'BEGIN { exit !(c <= 0.3) }' || fail "$layout CPU above 0.3% with reduced motion"
+  kill -0 "$LOCK" || fail "the lock exited"
+done
+rm -f "$TEST/config/niruwm/appearance.toml"
+printf 'PASS: hifi and board rest at no cost, noir runs within budget, all keep still with reduced motion\n'

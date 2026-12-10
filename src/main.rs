@@ -28,7 +28,6 @@ mod display;
 mod grabs;
 mod hacker;
 mod jussi;
-mod vintage;
 mod keyboard;
 mod layout;
 mod modem;
@@ -36,6 +35,7 @@ mod pam;
 mod satie;
 mod secret;
 mod sound;
+mod vintage;
 // The SID, CAVA, quote and text parts NIRUSCREENSAVER shares, and the 8x8
 // pixel font, come from NIRUKIT (feature `retro`).
 use nirukit::pixfont;
@@ -328,7 +328,8 @@ impl Lock {
                     music::Music::start(
                         &cfg.pause_music,
                         layout_tune(cfg.layout),
-                        (cfg.layout == config::Layout::Bbs).then_some(modem::wav as fn() -> Vec<u8>),
+                        (cfg.layout == config::Layout::Bbs)
+                            .then_some(modem::wav as fn() -> Vec<u8>),
                     )
                 })
                 .flatten()
@@ -1916,7 +1917,10 @@ const NOTE: char = '♪';
 /// Wait on X, the bounded authentication worker, the CAVA silence wake-up and
 /// the panel's detector/loader wake-up without periodic polling. Returns which
 /// descriptors became readable.
-fn wait_readable<const N: usize>(fds: [Option<std::os::fd::RawFd>; N], timeout: Duration) -> [bool; N] {
+fn wait_readable<const N: usize>(
+    fds: [Option<std::os::fd::RawFd>; N],
+    timeout: Duration,
+) -> [bool; N] {
     let mut poll = fds.map(|fd| libc::pollfd {
         fd: fd.unwrap_or(-1),
         events: libc::POLLIN,

@@ -23,10 +23,7 @@
 
 use crate::{chunky, config::Layout, demo::Spots, display::Area, Lock, Result};
 use nirukit::retro::{
-    agenda, audio, board, hifi,
-    levels::Levels,
-    media::Media,
-    music, noir, paint, quotes, sounds,
+    agenda, audio, board, hifi, levels::Levels, media::Media, music, noir, paint, quotes, sounds,
 };
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::net::UnixStream;
@@ -47,7 +44,7 @@ const FLAP_FILE: &str = "nirulock-flaps.wav";
 
 /// One monitor's scene.
 enum Scene {
-    Hifi(hifi::Scene),
+    Hifi(Box<hifi::Scene>),
     Board(board::Scene),
     Noir(Box<noir::Scene>),
 }
@@ -125,9 +122,18 @@ pub fn rain_file() -> Option<std::path::PathBuf> {
 }
 
 fn colours_key(pal: &nirukit::retro::palette::Palette, warning: u32) -> u64 {
-    [pal.background, pal.foreground, pal.muted, pal.border, pal.focus, warning]
-        .iter()
-        .fold(0xcbf2_9ce4_8422_2325u64, |h, v| (h ^ u64::from(*v)).wrapping_mul(0x0100_0000_01b3))
+    [
+        pal.background,
+        pal.foreground,
+        pal.muted,
+        pal.border,
+        pal.focus,
+        warning,
+    ]
+    .iter()
+    .fold(0xcbf2_9ce4_8422_2325u64, |h, v| {
+        (h ^ u64::from(*v)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 impl Lock {
@@ -152,7 +158,13 @@ impl Lock {
             st.audio = Some(audio::Audio::start("nirulock", writer()));
         }
         if layout == Layout::Hifi {
-            st.rack = Some(hifi::Rack::new(self.rng as u32));
+            // A still rack looks the same every time (for golden images).
+            let seed = if self.cfg.reduced_motion {
+                0
+            } else {
+                self.rng as u32
+            };
+            st.rack = Some(hifi::Rack::new(seed));
             st.levels = Some(Levels::new());
         }
         if matches!(layout, Layout::Board | Layout::Noir) {
@@ -201,7 +213,8 @@ impl Lock {
                 i32::from(screen.width),
                 i32::from(screen.height),
             );
-            let (place, top, bottom) = paint::arrange(rect, uw, uh, if prompt { block } else { 0 }, max);
+            let (place, top, bottom) =
+                paint::arrange(rect, uw, uh, if prompt { block } else { 0 }, max);
             if prompt {
                 let s = chunky::Screen {
                     place: None,
@@ -230,9 +243,21 @@ impl Lock {
                 .iter()
                 .map(|&(x, y, s)| {
                     let scene = match layout {
-                        Layout::Hifi => Scene::Hifi(hifi::Scene::new(s, hifi::Colours::new(pal, warning), font)),
-                        Layout::Board => Scene::Board(board::Scene::new(s, board::Colours::new(pal, warning), font)),
-                        _ => Scene::Noir(Box::new(noir::Scene::new(s, noir::Colours::new(pal, warning), font))),
+                        Layout::Hifi => Scene::Hifi(Box::new(hifi::Scene::new(
+                            s,
+                            hifi::Colours::new(pal, warning),
+                            font,
+                        ))),
+                        Layout::Board => Scene::Board(board::Scene::new(
+                            s,
+                            board::Colours::new(pal, warning),
+                            font,
+                        )),
+                        _ => Scene::Noir(Box::new(noir::Scene::new(
+                            s,
+                            noir::Colours::new(pal, warning),
+                            font,
+                        ))),
                     };
                     ((x, y), scene)
                 })
@@ -270,7 +295,9 @@ impl Lock {
     }
 
     fn display_on(&self) -> bool {
-        self.power.as_ref().is_none_or(nirukit::retro::cava::DisplayPower::on)
+        self.power
+            .as_ref()
+            .is_none_or(nirukit::retro::cava::DisplayPower::on)
     }
 
     /// Take what the helper threads sent: quotes, the next event, the
@@ -344,7 +371,8 @@ impl Lock {
         use chrono::{Datelike, Timelike};
         let now = chrono::Local::now();
         let swedish = board::swedish();
-        let away_since = now - chrono::Duration::from_std(self.started.elapsed()).unwrap_or_default();
+        let away_since =
+            now - chrono::Duration::from_std(self.started.elapsed()).unwrap_or_default();
         let st = &self.vintage;
         let heard = st
             .audio
@@ -379,7 +407,12 @@ impl Lock {
             }
         });
         board::Facts {
-            date: board::date_text(now.weekday().num_days_from_monday(), now.day(), now.month(), swedish),
+            date: board::date_text(
+                now.weekday().num_days_from_monday(),
+                now.day(),
+                now.month(),
+                swedish,
+            ),
             clock: format!("{:02}:{:02}", now.hour(), now.minute()),
             away_since: away_since.format("%H:%M").to_string(),
             playing,
@@ -409,7 +442,10 @@ impl Lock {
         match self.cfg.layout {
             Layout::Hifi => {
                 let st = &mut self.vintage;
-                let heard = st.audio.as_ref().map_or(audio::Heard::Silent, audio::Audio::heard);
+                let heard = st
+                    .audio
+                    .as_ref()
+                    .map_or(audio::Heard::Silent, audio::Audio::heard);
                 if let Some(a) = st.audio.as_ref() {
                     a.set_enabled(display_on);
                 }
@@ -430,7 +466,11 @@ impl Lock {
                     eprintln!(
                         "scene {t:.6} hifi {} {} {} {} {} {}",
                         st.late.as_micros(),
-                        look.needles[0], look.needles[1], look.lamps[0], look.hubs[0], u8::from(sample.stereo)
+                        look.needles[0],
+                        look.needles[1],
+                        look.lamps[0],
+                        look.hubs[0],
+                        u8::from(sample.stereo)
                     );
                 }
                 busy = moving || listening || !sample.caught_up;
@@ -448,9 +488,14 @@ impl Lock {
                     if let Some(q) = self.vintage_pick_quote() {
                         self.vintage.quote = Some(q);
                     }
-                    self.vintage.quote_due = (!self.vintage.quotes.is_empty()).then(|| now + BOARD_QUOTE);
+                    self.vintage.quote_due =
+                        (!self.vintage.quotes.is_empty()).then(|| now + BOARD_QUOTE);
                 }
-                let heard = self.vintage.audio.as_ref().is_some_and(|a| a.other_heard() == audio::Heard::Playing);
+                let heard = self
+                    .vintage
+                    .audio
+                    .as_ref()
+                    .is_some_and(|a| a.other_heard() == audio::Heard::Playing);
                 if let Some(m) = self.vintage.media.as_mut() {
                     m.set_active(heard && display_on);
                 }
@@ -485,10 +530,18 @@ impl Lock {
                     _ => false,
                 });
                 if need {
-                    if let Some(q) = self.vintage_pick_quote().or_else(|| self.vintage.quote.clone()) {
+                    if let Some(q) = self
+                        .vintage_pick_quote()
+                        .or_else(|| self.vintage.quote.clone())
+                    {
                         for (_, scene) in &mut self.vintage.screens {
                             if let Scene::Noir(n) = scene {
-                                n.set_quote(&q.lines, q.attribution.first().map(String::as_str), t, reduced);
+                                n.set_quote(
+                                    &q.lines,
+                                    q.attribution.first().map(String::as_str),
+                                    t,
+                                    reduced,
+                                );
                             }
                         }
                         self.vintage.quote = Some(q);
@@ -514,11 +567,19 @@ impl Lock {
             let Some(img) = scene.picture() else {
                 continue;
             };
-            let rects = if full { vec![(0, 0, img.w, img.h)] } else { rects };
+            let rects = if full {
+                vec![(0, 0, img.w, img.h)]
+            } else {
+                rects
+            };
             drawn.extend(paint::put(&self.surface, *x, *y, img, &rects)?);
         }
         if self.vintage.trace {
-            eprintln!("cost {:.3} {:.3}", computed.as_secs_f64() * 1e3, now.elapsed().as_secs_f64() * 1e3);
+            eprintln!(
+                "cost {:.3} {:.3}",
+                computed.as_secs_f64() * 1e3,
+                now.elapsed().as_secs_f64() * 1e3
+            );
         }
         // The next frame: on an even clock while something moves.
         let frame = match self.cfg.layout {
@@ -552,7 +613,10 @@ impl Lock {
         }
         let now = Instant::now();
         let due = self.vintage_deadline().is_some_and(|due| now >= due);
-        self.vintage.late = self.vintage.next.map_or(Duration::ZERO, |d| now.saturating_duration_since(d));
+        self.vintage.late = self
+            .vintage
+            .next
+            .map_or(Duration::ZERO, |d| now.saturating_duration_since(d));
         let woke = std::mem::take(&mut self.vintage_woke);
         if !due && !woke {
             return Ok(());
@@ -580,10 +644,14 @@ impl Lock {
     fn vintage_deadline(&self) -> Option<Instant> {
         let st = &self.vintage;
         let board = self.cfg.layout == Layout::Board;
-        [st.next, st.quote_due.filter(|_| board), st.agenda_due.filter(|_| board && st.agenda.is_none())]
-            .into_iter()
-            .flatten()
-            .min()
+        [
+            st.next,
+            st.quote_due.filter(|_| board),
+            st.agenda_due.filter(|_| board && st.agenda.is_none()),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// The descriptors the loop waits on for these layouts.
@@ -633,7 +701,6 @@ impl Lock {
             self.vintage_woke = true;
         }
     }
-
 }
 
 impl State {

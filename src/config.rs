@@ -874,6 +874,60 @@ mod tests {
         };
         corner.make_frugal();
         assert_eq!(corner.layout, Layout::Corner);
+        for layout in [Layout::Hifi, Layout::Board, Layout::Noir] {
+            let mut cfg = Config {
+                layout,
+                ..Config::default()
+            };
+            cfg.make_frugal();
+            assert_eq!(cfg.layout, layout, "kept, still");
+            assert!(cfg.reduced_motion);
+        }
+    }
+
+    #[test]
+    fn hifi_board_and_noir_parse_with_private_quiet_defaults() {
+        for (name, layout) in [
+            ("hifi", Layout::Hifi),
+            (" Board ", Layout::Board),
+            ("NOIR", Layout::Noir),
+        ] {
+            assert_eq!(Layout::parse(name), Some(layout));
+            assert_eq!(Layout::parse(layout.as_str()), Some(layout));
+            assert!(layout.animates() && !layout.has_panel() && layout.keeps_still());
+        }
+        let cfg = Config::from_value(&"layout = \"board\"".parse().unwrap()).unwrap();
+        assert_eq!(cfg.layout, Layout::Board);
+        assert_eq!(
+            cfg.board,
+            Board {
+                show_details: false,
+                flap_sound: false
+            }
+        );
+        assert_eq!(cfg.noir, Noir { rain_sound: false });
+        let cfg = Config::from_value(
+            &"[board]\nshow_details = true\nflap_sound = true\n[noir]\nrain_sound = true"
+                .parse()
+                .unwrap(),
+        )
+        .unwrap();
+        assert!(cfg.board.show_details && cfg.board.flap_sound && cfg.noir.rain_sound);
+        for bad in [
+            "[board]\nshow_details = \"yes\"",
+            "[board]\nshow_titles = true",
+            "board = true",
+            "[noir]\nrain = true",
+        ] {
+            let e = Config::from_value(&bad.parse().unwrap())
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("board") || e.contains("noir"), "{bad}: {e}");
+        }
+        let e = Config::from_value(&"layout = \"disco\"".parse().unwrap())
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("hifi, board, noir"), "{e}");
     }
 
     #[test]

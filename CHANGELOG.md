@@ -3,6 +3,32 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.42.0 (2026-12-10)
+
+- **Three new layouts.**
+  - `hifi`: a 1970s hi-fi rack. Two VU needles follow the left and right
+    channel from NIRUAUVI with real meter ballistics (about 300 ms, a slight
+    overshoot, an even 60 fps clock on the audio's own time line), PEAK
+    lamps light on loud peaks, and the cassette's reels turn while music
+    plays. Still and free in silence; without NIRUAUVI the needles rest.
+  - `board`: a split-flap departure board with the date and clock, AWAY
+    SINCE, NOW PLAYING, NEXT (the next meeting from NIRUBAR's calendars) and
+    a quote; changed rows fall letter by letter in a short cascade. English
+    or Swedish labels from the locale.
+  - `noir`: a 1940s film noir room in black and white: rain on the window,
+    the blinds' stripes, a passing car's lights, a quote typed out on the
+    wall, film grain and a vignette.
+- New `[board]` table: `show_details = false` (the default) shows only
+  times and generic words ("MEETING 14:00", "MUSIC PLAYING"); `true` shows
+  meeting titles and track names. `flap_sound = false`; `true` lets the
+  flaps rattle quietly.
+- New `[noir]` table: `rain_sound = false`; `true` plays a quiet rain loop
+  while locked, under the pause music's rules, never SID.
+- The battery saver keeps these three layouts (still) instead of switching
+  to `minimal`.
+- The same three are NIRUSCREENSAVER scenes (0.25.0); the drawing lives in
+  NIRUKIT 0.10.0.
+
 ## 0.41.0 (2026-12-10)
 
 - **The NIRUAUVI spectrum is as smooth as CAVA's was, with less delay.**
