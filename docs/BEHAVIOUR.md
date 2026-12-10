@@ -36,7 +36,7 @@ one worker while X11 remains responsive.
 Keys are translated like in a normal X session: through libxkbcommon's XKB
 state (Shift, AltGr/Level3, Level5, NumLock and layout groups) and the locale's
 compose table, so dead keys (`´ ` ^ ~ ¨` on the Swedish layout), composed
-letters such as `é` and keypad digits all reach PAM as the same characters a
+letters such as `é`, Compose (Multi_key) sequences such as `ø` and keypad digits all reach PAM as the same characters a
 terminal produces. libxkbcommon, libxkbcommon-x11 and libxcb are loaded at
 runtime; without them the lock still starts and uses the core keymap with a
 built-in compose table that matches libX11 for the Latin-1 dead keys. Escape

@@ -8,13 +8,15 @@
 #
 # usage: sh tests/compose-unlock.sh NIRULOCK_BINARY [DISPLAY]
 #
-# Fixture password: "Aé´^~¨12", typed as
+# Fixture password: "Aé´^~¨`ø12", typed as
 #   A                     Shift+a
 #   é                     dead_acute, e
 #   ´                     dead_acute, dead_acute
-#   ^                     dead_circumflex, space
-#   ~                     dead_tilde, space
+#   ^                     dead_circumflex (Shift), space
+#   ~                     dead_tilde (AltGr), space
 #   ¨                     dead_diaeresis, dead_diaeresis
+#   `                     dead_grave (Shift), dead_grave
+#   ø                     Multi_key (Compose on the Menu key), o, slash
 #   12                    the keypad with NumLock on (KP_End, KP_Down)
 # Its own process group: whatever it starts ends with it (tests/pgroup.sh).
 # shellcheck disable=SC1091
@@ -47,7 +49,7 @@ exited_within() {
   return 1
 }
 sleep 1.5
-setxkbmap se || fail "setxkbmap se"
+setxkbmap se -option compose:menu || fail "setxkbmap se"
 # The fixture must be typed on the Swedish layout, not on remapped keycodes.
 setxkbmap -query | grep -q '^layout: *se$' || fail "the Swedish layout is not active"
 "$binary" > "$dir/lock.log" 2>&1 &
@@ -58,6 +60,7 @@ kill -0 "$lock" 2>/dev/null || fail "lock exited at start"
 type_fixture() {
   xdotool key --delay 40 A dead_acute e dead_acute dead_acute \
     dead_circumflex space dead_tilde space dead_diaeresis dead_diaeresis \
+    dead_grave dead_grave Multi_key o slash \
     Num_Lock KP_End KP_Down Num_Lock
 }
 

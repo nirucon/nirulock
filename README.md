@@ -101,7 +101,7 @@ authentication stack (templates for Debian, Arch and Void are in `pam/`).
 ```sh
 nirulock                      # lock now (--lock is accepted and does the same)
 nirulock --reason manual      # lock now, saying why (see below)
-nirulock --config             # print the effective settings, including the layout
+nirulock --config             # print the effective settings; exit 1 on a bad value
 nirulock --version
 nirulock --help
 ```
@@ -676,6 +676,14 @@ foreground = "e5e5e5"
 
 The NIRUX theme controls colours; the layout only controls composition. The
 background stays opaque.
+
+`nirulock --config` checks the file: it prints the effective settings, lists
+unknown keys as ignored, and when a key has a value that cannot be used it
+names the key, the value and what is allowed on stderr and exits 1, for
+example `layout = "amiga": must be ascii-cava, ascii, ...`. A lock started
+with such a file still locks: each bad key uses its default, the other keys
+apply, and the same message goes to stderr. A file that cannot be read or
+is not valid TOML locks with all defaults.
 
 On a HiDPI screen the text sizes grow with the suite's scale: `NIRU_UI_SCALE`
 (0.75 to 2.5, `1` turns it off), else `ui_scale` at the top of

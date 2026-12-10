@@ -2027,13 +2027,22 @@ fn main() {
         Command::Version => println!("NIRULOCK {}", env!("CARGO_PKG_VERSION")),
         Command::Help => println!("{USAGE}"),
         Command::CheckPassword => std::process::exit(check_password()),
-        Command::Config => match config::Config::load() {
-            Ok(c) => println!("{}", c.describe()),
-            Err(e) => {
-                eprintln!("{e}");
+        Command::Config => {
+            // Exits 1 when a key has a value that cannot be used: a lock
+            // started with this file would use that key's default.
+            let (c, report) = config::Config::load_checked();
+            println!("{}", c.describe());
+            if !report.ignored.is_empty() {
+                println!("unknown keys (ignored): {}", report.ignored.join(", "));
+            }
+            let path = config::config_file();
+            for problem in &report.problems {
+                eprintln!("nirulock: {}: {problem}", path.display());
+            }
+            if !report.problems.is_empty() {
                 std::process::exit(1)
             }
-        },
+        }
         Command::Lock(arg) if std::env::var_os(SUPERVISED_ENV).is_none() => {
             std::process::exit(supervise(lock_reason(arg.as_deref())))
         }

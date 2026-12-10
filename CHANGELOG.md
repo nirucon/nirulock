@@ -3,6 +3,31 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.42.1 (2026-12-10)
+
+- **Bad values in lock.toml are named, and only they fall back.** One bad
+  value made the lock use the defaults for every key, and
+  `nirulock --config` still exited 0 with a vague "using defaults". Now
+  each key is checked on its own: a bad value (an unknown layout name, a
+  wrong type, a number out of range, an unknown key in `[board]`, a colour
+  that is not hex) keeps that key's default while the others apply, and the
+  message names the key, the value and what is allowed, for example
+  `layout = "amiga": must be ascii-cava, ascii, ...`. `--config` exits 1
+  when there is such a value (also for an unreadable file or broken TOML)
+  and lists unknown top-level and `[palette]` keys as ignored. A lock never
+  fails open: it locks with the defaults for the bad keys and says so on
+  stderr. Switches with a value that is not true or false are now reported
+  instead of silently ignored; `font_size = 30` (no decimal point) is a
+  number.
+- Dead keys and Compose: the compose test also types the backtick
+  (dead_grave twice) and a Compose (Multi_key) sequence for `ø`, with
+  Compose on the Menu key of the Swedish layout; the CI test account's
+  password is `Aé´^~¨`ø12`.
+- Tests: `tests/config-check.sh` (CI): `--config` exit status and messages,
+  unknown keys, broken TOML, and a lock with bad values in its own Xvfb
+  that locks and stays locked. Config unit tests for every kind of bad
+  value.
+
 ## 0.42.0 (2026-12-10)
 
 - **Three new layouts.**
