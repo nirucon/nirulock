@@ -271,6 +271,7 @@ impl Lock {
         // that cannot name its owner must not start at all.
         let user = pam::current_user().map_err(|e| format!("refusing to lock: {e}"))?;
         let mut cfg = config::Config::load()?;
+        nirukit::retro::cava::set_source(cfg.spectrum_source);
         let surface = core::Surface::new("NIRULOCK")?;
         // HiDPI: NIRU_UI_SCALE, ui_scale or Xft.dpi, as every NIRUKIT app.
         cfg = cfg.scaled(nirukit::look::detect_scale(&surface.c, surface.screen_num));

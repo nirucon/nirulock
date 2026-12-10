@@ -3,6 +3,15 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.40.0 (2026-12-10)
+
+- **The spectrum can come from NIRUAUVI.** New `spectrum_source` key:
+  `auto` (the default) uses NIRUAUVI's shared service when `niruauvi` is
+  installed and CAVA otherwise; `niruauvi` and `cava` pin one. NIRUAUVI
+  shares one capture with every other visualiser, levels the bands itself
+  and sends nothing in silence. CAVA stays the fallback.
+- NIRUKIT 0.8.0.
+
 ## 0.39.2 (2026-12-09)
 
 - **A busy desktop no longer stops the lock.** An application holding the

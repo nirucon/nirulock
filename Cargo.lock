@@ -210,19 +210,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "niruauvi-core"
+version = "0.1.0"
+source = "git+https://github.com/nirucon/niruauvi?tag=v0.1.0#7d2a5411291954f3062ab73c76a3a88a4f6e1329"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "nirukit"
-version = "0.6.0"
-source = "git+https://github.com/nirucon/nirukit?tag=v0.6.0#c6832f28f0ca2f59e7756c3fc2abba467381a954"
+version = "0.8.0"
+source = "git+https://github.com/nirucon/nirukit?tag=v0.8.0#eccf157a6403c4bf1dc45307ac21f398699b5531"
 dependencies = [
  "ab_glyph",
  "libc",
+ "niruauvi-core",
  "toml",
  "x11rb",
 ]
 
 [[package]]
 name = "nirulock"
-version = "0.39.2"
+version = "0.40.0"
 dependencies = [
  "ab_glyph",
  "chrono",

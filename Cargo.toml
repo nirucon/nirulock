@@ -1,6 +1,6 @@
 [package]
 name = "nirulock"
-version = "0.39.2"
+version = "0.40.0"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT"
@@ -17,7 +17,7 @@ ab_glyph = "0.2"
 libc = "0.2"
 # Kept below 1.9 as before (a zeroize upgrade is a change of its own).
 zeroize = ">=1.7, <1.9"
-nirukit = { git = "https://github.com/nirucon/nirukit", tag = "v0.6.0", features = ["retro"] }
+nirukit = { git = "https://github.com/nirucon/nirukit", tag = "v0.8.0", features = ["retro"] }
 nirux-ipc = { git = "https://github.com/nirucon/nirux-ipc", tag = "v0.2.0" }
 
 [profile.release]

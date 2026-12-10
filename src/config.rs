@@ -159,6 +159,9 @@ pub struct Config {
     /// music plays, quotes otherwise), `cava`, `quotes` or `none`.
     /// `visualizer = false` without `visual` means `none`.
     pub visual: crate::visual::Mode,
+    /// Where the spectrum comes from: `auto` (NIRUAUVI's shared service
+    /// when it is installed, else CAVA), `niruauvi` or `cava`.
+    pub spectrum_source: nirukit::retro::cava::Source,
     /// Patterns of the quote collections to show (`quotes`), default `*`.
     pub quotes: Vec<String>,
     pub palette: palette::Palette,
@@ -351,6 +354,7 @@ impl Default for Config {
             layout: Layout::AsciiCava,
             visualizer: true,
             visual: crate::visual::Mode::Auto,
+            spectrum_source: nirukit::retro::cava::Source::Auto,
             quotes: crate::quotes::all(),
             palette: palette::Palette::default(),
             warning: DEFAULT_WARNING,
@@ -474,6 +478,10 @@ impl Config {
         if let Some(visual) = v.get("visual").and_then(|x| x.as_str()) {
             cfg.visual = crate::visual::Mode::parse(visual)
                 .ok_or_else(|| "visual must be auto, music, cava, quotes or none".to_string())?;
+        }
+        if let Some(src) = v.get("spectrum_source").and_then(|x| x.as_str()) {
+            cfg.spectrum_source = nirukit::retro::cava::Source::parse(src)
+                .ok_or_else(|| "spectrum_source must be auto, niruauvi or cava".to_string())?;
         }
         if let Some(quotes) = v.get("quotes") {
             cfg.quotes = crate::quotes::patterns(quotes)?;
