@@ -3,6 +3,23 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.41.0 (2026-12-10)
+
+- **The NIRUAUVI spectrum is as smooth as CAVA's was, with less delay.**
+  It is painted on an even 60 fps clock while music plays and moves through
+  NIRUKIT's new glide (blur, adaptive settle, fast attack, gravity), placed
+  on the audio's own time line. Frame to frame it moves less than CAVA did
+  and a beat shows after about 40 ms (CAVA about 90 ms). New key
+  `spectrum_smoothing`: `calm` (the default), `balanced` (more detail) or
+  `direct` (least delay, about 27 ms). CAVA keeps its own smoothing.
+- The bar colours blend between their tiers, so a bar at a tier's edge no
+  longer flickers between two colours.
+- The main loop waits with a timeout to the microsecond (`ppoll`), so the
+  spectrum clock keeps its pace to a tenth of a millisecond.
+- `tests/resource-check.sh` pins the fixture CAVA (an installed NIRUAUVI
+  was preferred by `spectrum_source = "auto"` and failed the check).
+- NIRUKIT 0.9.0.
+
 ## 0.40.0 (2026-12-10)
 
 - **The spectrum can come from NIRUAUVI.** New `spectrum_source` key:

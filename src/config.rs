@@ -162,6 +162,9 @@ pub struct Config {
     /// Where the spectrum comes from: `auto` (NIRUAUVI's shared service
     /// when it is installed, else CAVA), `niruauvi` or `cava`.
     pub spectrum_source: nirukit::retro::cava::Source,
+    /// How NIRUAUVI's spectrum moves: `calm` (default), `balanced` or
+    /// `direct`. CAVA keeps its own smoothing.
+    pub spectrum_smoothing: nirukit::retro::cava::Smoothing,
     /// Patterns of the quote collections to show (`quotes`), default `*`.
     pub quotes: Vec<String>,
     pub palette: palette::Palette,
@@ -355,6 +358,7 @@ impl Default for Config {
             visualizer: true,
             visual: crate::visual::Mode::Auto,
             spectrum_source: nirukit::retro::cava::Source::Auto,
+            spectrum_smoothing: nirukit::retro::cava::Smoothing::Calm,
             quotes: crate::quotes::all(),
             palette: palette::Palette::default(),
             warning: DEFAULT_WARNING,
@@ -482,6 +486,10 @@ impl Config {
         if let Some(src) = v.get("spectrum_source").and_then(|x| x.as_str()) {
             cfg.spectrum_source = nirukit::retro::cava::Source::parse(src)
                 .ok_or_else(|| "spectrum_source must be auto, niruauvi or cava".to_string())?;
+        }
+        if let Some(m) = v.get("spectrum_smoothing").and_then(|x| x.as_str()) {
+            cfg.spectrum_smoothing = nirukit::retro::cava::Smoothing::parse(m)
+                .ok_or_else(|| "spectrum_smoothing must be calm, balanced or direct".to_string())?;
         }
         if let Some(quotes) = v.get("quotes") {
             cfg.quotes = crate::quotes::patterns(quotes)?;
@@ -616,6 +624,22 @@ mod tests {
         assert_eq!(c.font_size, 22.0);
         assert_eq!(c.layout, Layout::AsciiCava);
         assert!(c.visualizer);
+    }
+
+    #[test]
+    fn spectrum_smoothing_defaults_to_calm_and_is_checked() {
+        use nirukit::retro::cava::Smoothing;
+        assert_eq!(Config::default().spectrum_smoothing, Smoothing::Calm);
+        let c = |text: &str| Config::from_value(&text.parse().unwrap());
+        for (text, want) in [
+            ("calm", Smoothing::Calm),
+            ("Balanced", Smoothing::Balanced),
+            ("direct", Smoothing::Direct),
+        ] {
+            let got = c(&format!("spectrum_smoothing = \"{text}\"")).unwrap();
+            assert_eq!(got.spectrum_smoothing, want);
+        }
+        assert!(c("spectrum_smoothing = \"jumpy\"").is_err());
     }
 
     #[test]

@@ -47,6 +47,9 @@ while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); d
 export PATH="$TEST/bin:$PATH" DISPLAY=":$n" HOME="$TEST/home"
 export XDG_CONFIG_HOME="$TEST/config" XDG_STATE_HOME="$TEST/state" XDG_DATA_HOME="$TEST/data"
 export XDG_CACHE_HOME="$TEST/cache" XDG_RUNTIME_DIR="$TEST/run"
+# The fixture CAVA is the spectrum here: never an installed NIRUAUVI
+# (spectrum_source auto would prefer it, and it hears no sound).
+export NIRUAUVI_BIN="$TEST/no-niruauvi"
 mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 Xvfb "$DISPLAY" -screen 0 1024x768x24 -nolisten tcp -noreset > "$TEST/xvfb.log" 2>&1 & XVFB=$!

@@ -272,6 +272,7 @@ impl Lock {
         let user = pam::current_user().map_err(|e| format!("refusing to lock: {e}"))?;
         let mut cfg = config::Config::load()?;
         nirukit::retro::cava::set_source(cfg.spectrum_source);
+        nirukit::retro::cava::set_smoothing(cfg.spectrum_smoothing);
         let surface = core::Surface::new("NIRULOCK")?;
         // HiDPI: NIRU_UI_SCALE, ui_scale or Xft.dpi, as every NIRUKIT app.
         cfg = cfg.scaled(nirukit::look::detect_scale(&surface.c, surface.screen_num));
@@ -1647,12 +1648,17 @@ impl Lock {
                 .as_ref()
                 .and_then(visual::Visual::next_frame)
                 .filter(|_| !demo);
+            let idle = Duration::from_millis(self.idle_timeout().max(0) as u64);
             let timeout = match panel_frame {
-                Some(due) => {
-                    let due = due.saturating_duration_since(Instant::now());
-                    (due.as_micros().div_ceil(1000) as i32).min(self.idle_timeout())
-                }
-                None => self.idle_timeout(),
+                // Rounded up to the microsecond: waking just before the
+                // frame is due would spin once.
+                Some(due) => Duration::from_micros(
+                    due.saturating_duration_since(Instant::now())
+                        .as_nanos()
+                        .div_ceil(1000) as u64,
+                )
+                .min(idle),
+                None => idle,
             };
             let [cava_wake, visual_wake] = self
                 .visual
@@ -1865,14 +1871,28 @@ const NOTE: char = '♪';
 /// Wait on X, the bounded authentication worker, the CAVA silence wake-up and
 /// the panel's detector/loader wake-up without periodic polling. Returns which
 /// descriptors became readable.
-fn wait_readable(fds: [Option<std::os::fd::RawFd>; 5], timeout_ms: i32) -> [bool; 5] {
+fn wait_readable(fds: [Option<std::os::fd::RawFd>; 5], timeout: Duration) -> [bool; 5] {
     let mut poll = fds.map(|fd| libc::pollfd {
         fd: fd.unwrap_or(-1),
         events: libc::POLLIN,
         revents: 0,
     });
-    // SAFETY: five valid pollfd values; poll ignores a negative unused fd.
-    let n = unsafe { libc::poll(poll.as_mut_ptr(), poll.len() as libc::nfds_t, timeout_ms) };
+    // To the microsecond: a millisecond timeout would put up to a
+    // millisecond of jitter on the 60 fps spectrum clock.
+    let timeout = libc::timespec {
+        tv_sec: timeout.as_secs().min(86_400) as libc::time_t,
+        tv_nsec: timeout.subsec_nanos() as libc::c_long,
+    };
+    // SAFETY: N valid pollfd values (ppoll ignores a negative unused fd)
+    // and a valid timespec; no signal mask.
+    let n = unsafe {
+        libc::ppoll(
+            poll.as_mut_ptr(),
+            poll.len() as libc::nfds_t,
+            &timeout,
+            std::ptr::null(),
+        )
+    };
     if n <= 0 {
         return [false; 5];
     }

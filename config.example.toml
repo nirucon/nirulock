@@ -57,6 +57,12 @@ visual = "auto"
 #   "niruauvi" NIRUAUVI only (falls back to CAVA if the service cannot start)
 #   "cava"     CAVA, as before 0.40
 spectrum_source = "auto"
+# How NIRUAUVI's spectrum moves (CAVA keeps its own smoothing):
+#   "calm"     small movements settle slowly, beats still rise at once
+#              (about 40 ms from sound to bar; the default)
+#   "balanced" more of the music's detail, a little more restless
+#   "direct"   the analysis almost as it is: least delay, most motion
+spectrum_smoothing = "calm"
 # Which quote collections (~/.config/niru/quotes/NAME.txt) to show, by name;
 # "*" matches anything, "?" one character. One pattern or an array:
 #   quotes = ["*"]                       every collection (the default)
