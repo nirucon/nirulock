@@ -28,6 +28,7 @@ mod display;
 mod grabs;
 mod hacker;
 mod jussi;
+mod vintage;
 mod keyboard;
 mod layout;
 mod modem;
@@ -240,6 +241,10 @@ struct Lock {
     jussi: jussi::State,
     bbs: bbs::State,
     hacker: hacker::State,
+    /// The `hifi`, `board` and `noir` layouts.
+    vintage: vintage::State,
+    /// One of their helpers wrote to its wake-up socket.
+    vintage_woke: bool,
     spectrum_rect: Option<(i16, i16, u16, u16)>,
     ready: bool,
     caps: bool,
@@ -305,17 +310,29 @@ impl Lock {
         // The music thread scans the folder and looks for sidplayfp itself;
         // nothing here waits for it. Only the lock reasons in
         // `pause_music.on` (by default a manual lock) start it at all.
-        let music = cfg
-            .pause_music
-            .plays_for(reason)
-            .then(|| {
-                music::Music::start(
-                    &cfg.pause_music,
-                    layout_tune(cfg.layout),
-                    (cfg.layout == config::Layout::Bbs).then_some(modem::wav as fn() -> Vec<u8>),
-                )
-            })
-            .flatten();
+        let music = if cfg.layout == config::Layout::Noir {
+            // The noir room has no pause music: only its rain, when
+            // `[noir] rain_sound = true`, for the reasons in `pause_music.on`.
+            let settings = music::Settings {
+                enabled: true,
+                ..cfg.pause_music.clone()
+            };
+            (cfg.noir.rain_sound && settings.plays_for(reason))
+                .then(vintage::rain_file)
+                .flatten()
+                .and_then(|rain| music::Music::start(&settings, Some(rain), None))
+        } else {
+            cfg.pause_music
+                .plays_for(reason)
+                .then(|| {
+                    music::Music::start(
+                        &cfg.pause_music,
+                        layout_tune(cfg.layout),
+                        (cfg.layout == config::Layout::Bbs).then_some(modem::wav as fn() -> Vec<u8>),
+                    )
+                })
+                .flatten()
+        };
         let music_audio = (music.is_some() && visual.as_ref().and_then(|v| v.audio()).is_none())
             .then(|| audio::Audio::start("nirulock", None));
         // The ascii layouts follow it too: the cursor does not blink for a
@@ -391,6 +408,8 @@ impl Lock {
             jussi: jussi::State::default(),
             bbs: bbs::State::default(),
             hacker: hacker::State::default(),
+            vintage: vintage::State::default(),
+            vintage_woke: false,
             spectrum_rect: None,
             ready: false,
             caps,
@@ -1072,8 +1091,16 @@ impl Lock {
             config::Layout::Demo
             | config::Layout::Attract
             | config::Layout::Satie
-            | config::Layout::Jussi => {
+            | config::Layout::Jussi
+            | config::Layout::Hifi
+            | config::Layout::Board
+            | config::Layout::Noir => {
                 let spots = match self.cfg.layout {
+                    config::Layout::Hifi | config::Layout::Board | config::Layout::Noir => {
+                        let spots = self.vintage_layout(area);
+                        self.vintage_paint(true)?;
+                        spots
+                    }
                     config::Layout::Demo => {
                         let spots = self.demo_layout(area);
                         self.demo_paint()?;
@@ -1223,7 +1250,10 @@ impl Lock {
                 | config::Layout::Satie
                 | config::Layout::Jussi
                 | config::Layout::Bbs
-                | config::Layout::Hacker => (None, ascii_info.unwrap_or(mid - line * 3)),
+                | config::Layout::Hacker
+                | config::Layout::Hifi
+                | config::Layout::Board
+                | config::Layout::Noir => (None, ascii_info.unwrap_or(mid - line * 3)),
             };
             let (x, baseline) = match at {
                 (Some(x), baseline) => (x, baseline),
@@ -1615,6 +1645,10 @@ impl Lock {
                 if let Err(e) = self.hacker_tick(display_on) {
                     eprintln!("nirulock: hacker: {e}");
                 }
+            } else if self.cfg.layout.keeps_still() {
+                if let Err(e) = self.vintage_tick(display_on) {
+                    eprintln!("nirulock: {}: {e}", self.cfg.layout.as_str());
+                }
             }
             // The demo has no panel to paint: it reads the spectrum in its
             // own frames.
@@ -1626,6 +1660,9 @@ impl Lock {
                     | config::Layout::Jussi
                     | config::Layout::Bbs
                     | config::Layout::Hacker
+                    | config::Layout::Hifi
+                    | config::Layout::Board
+                    | config::Layout::Noir
             );
             if !repaint && !demo && (frame_due || panel_dirty) {
                 if let Err(e) = self.draw_cava_frame() {
@@ -1647,7 +1684,8 @@ impl Lock {
                 .visual
                 .as_ref()
                 .and_then(visual::Visual::next_frame)
-                .filter(|_| !demo);
+                .filter(|_| !demo)
+                .or_else(|| self.vintage_due(display_on));
             let idle = Duration::from_millis(self.idle_timeout().max(0) as u64);
             let timeout = match panel_frame {
                 // Rounded up to the microsecond: waking just before the
@@ -1664,6 +1702,7 @@ impl Lock {
                 .visual
                 .as_ref()
                 .map_or([None, None], visual::Visual::wake_fds);
+            let [scene_wake, levels_wake] = self.vintage_fds();
             let ready = wait_readable(
                 [
                     Some(self.surface.c.stream().as_raw_fd()),
@@ -1673,9 +1712,12 @@ impl Lock {
                     cava_wake,
                     visual_wake,
                     self.music.as_ref().and_then(music::Music::wake_fd),
+                    scene_wake,
+                    levels_wake,
                 ],
                 timeout,
             );
+            self.vintage_wake([ready[5], ready[6]]);
             if ready[4] {
                 if let Some(music) = self.music.as_mut() {
                     music.woke();
@@ -1718,11 +1760,13 @@ impl Lock {
             .as_ref()
             .and_then(visual::Visual::audio)
             .or(self.music_audio.as_ref())
+            .or(self.vintage.audio())
             .map_or(audio::Heard::Silent, audio::Audio::other_heard);
         let exclusions = self
             .visual
             .as_ref()
             .and_then(visual::Visual::audio)
+            .or(self.vintage.audio())
             .map(audio::Audio::exclusions);
         // With stop_on_display_off = false the display state does not matter.
         let display_on = !self.cfg.pause_music.stop_on_display_off
@@ -1802,6 +1846,7 @@ impl Lock {
         if !on && self.cfg.pause_music.stop_on_display_off {
             self.stop_music("display off");
         }
+        self.vintage_display(on);
         self.trace(if on { "display on" } else { "display off" });
     }
 
@@ -1871,7 +1916,7 @@ const NOTE: char = '♪';
 /// Wait on X, the bounded authentication worker, the CAVA silence wake-up and
 /// the panel's detector/loader wake-up without periodic polling. Returns which
 /// descriptors became readable.
-fn wait_readable(fds: [Option<std::os::fd::RawFd>; 5], timeout: Duration) -> [bool; 5] {
+fn wait_readable<const N: usize>(fds: [Option<std::os::fd::RawFd>; N], timeout: Duration) -> [bool; N] {
     let mut poll = fds.map(|fd| libc::pollfd {
         fd: fd.unwrap_or(-1),
         events: libc::POLLIN,
@@ -1894,7 +1939,7 @@ fn wait_readable(fds: [Option<std::os::fd::RawFd>; 5], timeout: Duration) -> [bo
         )
     };
     if n <= 0 {
-        return [false; 5];
+        return [false; N];
     }
     poll.map(|p| p.fd >= 0 && p.revents & libc::POLLIN != 0)
 }

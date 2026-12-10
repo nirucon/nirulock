@@ -32,6 +32,12 @@ pub enum Layout {
     Bbs,
     /// The NIRUX intrusion console: a retro hacker's terminal.
     Hacker,
+    /// A 1970s hi-fi rack: VU needles on NIRUAUVI's levels, a cassette.
+    Hifi,
+    /// A split-flap board: away since, now playing, next event, a quote.
+    Board,
+    /// A 1940s film noir room: rain on the window, a typed quote.
+    Noir,
 }
 
 impl Layout {
@@ -57,6 +63,12 @@ impl Layout {
         )
     }
 
+    /// The layouts drawn by NIRUKIT's scenes that keep themselves still
+    /// (rather than becoming `minimal`) on the battery saver.
+    pub fn keeps_still(self) -> bool {
+        matches!(self, Self::Hifi | Self::Board | Self::Noir)
+    }
+
     /// The layouts that animate and so follow the display power.
     pub fn animates(self) -> bool {
         matches!(
@@ -69,6 +81,9 @@ impl Layout {
                 | Self::Jussi
                 | Self::Bbs
                 | Self::Hacker
+                | Self::Hifi
+                | Self::Board
+                | Self::Noir
         )
     }
 
@@ -87,6 +102,9 @@ impl Layout {
             "jussi" => Some(Self::Jussi),
             "bbs" => Some(Self::Bbs),
             "hacker" => Some(Self::Hacker),
+            "hifi" => Some(Self::Hifi),
+            "board" => Some(Self::Board),
+            "noir" => Some(Self::Noir),
             _ => None,
         }
     }
@@ -106,6 +124,9 @@ impl Layout {
             Self::Jussi => "jussi",
             Self::Bbs => "bbs",
             Self::Hacker => "hacker",
+            Self::Hifi => "hifi",
+            Self::Board => "board",
+            Self::Noir => "noir",
         }
     }
 }
@@ -187,6 +208,51 @@ pub struct Config {
     /// `[motion] reduced` in the appearance contract: layouts that animate
     /// keep still (the `bbs` layout shows its board at once).
     pub reduced_motion: bool,
+    /// `[board]`: the split-flap board.
+    pub board: Board,
+    /// `[noir]`: the film noir room.
+    pub noir: Noir,
+}
+
+/// `[board]` in lock.toml.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Board {
+    /// Show meeting titles and track names. Off by default: the board then
+    /// shows only times and generic words ("MEETING 14:00", "MUSIC
+    /// PLAYING").
+    pub show_details: bool,
+    /// The flaps rattle when they fall. Off by default.
+    pub flap_sound: bool,
+}
+
+/// `[noir]` in lock.toml.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Noir {
+    /// A quiet rain loop while locked, for the lock reasons in
+    /// `[pause_music] on`. Off by default: the room is silent.
+    pub rain_sound: bool,
+}
+
+/// The booleans of `[name]`: each key must be one of `keys` and a boolean.
+fn flags(v: &toml::Value, name: &str, keys: &[&str]) -> Result<Vec<Option<bool>>> {
+    let Some(table) = v.get(name) else {
+        return Ok(vec![None; keys.len()]);
+    };
+    let table = table
+        .as_table()
+        .ok_or_else(|| format!("[{name}] must be a table"))?;
+    for (key, value) in table {
+        if !keys.contains(&key.as_str()) {
+            return Err(format!("[{name}] has no key {key} (known: {})", keys.join(", ")).into());
+        }
+        if !value.is_bool() {
+            return Err(format!("[{name}] {key} must be true or false").into());
+        }
+    }
+    Ok(keys
+        .iter()
+        .map(|k| table.get(*k).and_then(toml::Value::as_bool))
+        .collect())
 }
 
 /// The built-in suite themes, for a component that does not carry the
@@ -368,6 +434,8 @@ impl Default for Config {
             battery_saver: false,
             pause_music: crate::music::Settings::default(),
             reduced_motion: false,
+            board: Board::default(),
+            noir: Noir::default(),
         }
     }
 }
@@ -465,7 +533,7 @@ impl Config {
         }
         if let Some(layout) = v.get("layout").and_then(|x| x.as_str()) {
             cfg.layout = Layout::parse(layout).ok_or_else(|| {
-                "layout must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, cava, minimal, terminal, runic or corner"
+                "layout must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, cava, minimal, terminal, runic or corner"
                     .to_string()
             })?;
         }
@@ -509,6 +577,10 @@ impl Config {
         if let Some(table) = v.get("pause_music") {
             cfg.pause_music = crate::music::Settings::from_value(table)?;
         }
+        let board = flags(v, "board", &["show_details", "flap_sound"])?;
+        cfg.board.show_details = board[0].unwrap_or(false);
+        cfg.board.flap_sound = board[1].unwrap_or(false);
+        cfg.noir.rain_sound = flags(v, "noir", &["rain_sound"])?[0].unwrap_or(false);
         if let Some(t) = v.get("palette").and_then(|x| x.as_table()) {
             let get = |name: &str, fallback: u32| -> u32 {
                 t.get(name)
@@ -572,14 +644,17 @@ impl Config {
     /// screen, so no quote competes with it.
     /// Frugal mode (on battery, only with `battery_saver = true`): a still
     /// scene. The clock layouts stay as
-    /// chosen; an animated one (the demos, the radio, the board, the
-    /// banners, the spectrum) becomes `minimal`. No spectrum or quote panel,
-    /// and reduced motion.
+    /// chosen, and so do `hifi`, `board` and `noir`, which keep still; any
+    /// other animated one (the demos, the radio, the BBS, the banners, the
+    /// spectrum) becomes `minimal`. No spectrum or quote panel, and reduced
+    /// motion.
     pub fn make_frugal(&mut self) {
-        if !matches!(
-            self.layout,
-            Layout::Minimal | Layout::Terminal | Layout::Runic | Layout::Corner
-        ) {
+        if !self.layout.keeps_still()
+            && !matches!(
+                self.layout,
+                Layout::Minimal | Layout::Terminal | Layout::Runic | Layout::Corner
+            )
+        {
             self.layout = Layout::Minimal;
         }
         self.visual = crate::visual::Mode::None;
