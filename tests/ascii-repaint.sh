@@ -43,14 +43,15 @@ shots() { # PREFIX COUNT
   done
 }
 
-run_case() { # NAME GEOMETRY FONT_SIZE
+run_case() { # NAME GEOMETRY FONT_SIZE [FONT_FILE]
   while [ -e "/tmp/.X11-unix/X$n" ] || [ -e "/tmp/.X$n-lock" ]; do n=$((n + 1)); done
   export DISPLAY=":$n" HOME="$T/$1" XDG_CONFIG_HOME="$T/$1/config" XDG_STATE_HOME="$T/$1/state"
   export XDG_CACHE_HOME="$T/$1/cache" XDG_RUNTIME_DIR="$T/$1/run"
   mkdir -p "$XDG_CONFIG_HOME/niruui" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR"
   chmod 700 "$XDG_RUNTIME_DIR"
-  printf 'layout = "ascii"\nfont_size = %s\n[pause_music]\nenabled = false\n' "$3" \
-    > "$XDG_CONFIG_HOME/niruui/lock.toml"
+  { [ -z "${4:-}" ] || printf 'font_path = "%s"\n' "$4"
+    printf 'layout = "ascii"\nfont_size = %s\n[pause_music]\nenabled = false\n' "$3"
+  } > "$XDG_CONFIG_HOME/niruui/lock.toml"
   Xvfb "$DISPLAY" -screen 0 "$2" -nolisten tcp -noreset >/dev/null 2>&1 &
   XVFB=$!
   sleep 1.5
@@ -115,7 +116,15 @@ P
   fi
 }
 
+# The default font, and DejaVu Sans Mono (whose glyphs reach into the
+# next cell) when it is installed.
 run_case wide 1920x1080x24 22
 run_case fractional 1366x768x24 13.7
+for dejavu in /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf /usr/share/fonts/TTF/DejaVuSansMono.ttf; do
+  [ -f "$dejavu" ] || continue
+  run_case dejavu-wide 1920x1080x24 22 "$dejavu"
+  run_case dejavu-fractional 1366x768x24 13.7 "$dejavu"
+  break
+done
 [ "$fails" -eq 0 ] || exit 1
 echo "ascii repaint check passed"

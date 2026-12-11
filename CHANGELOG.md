@@ -14,9 +14,13 @@ git history.
   moves by the exact advances. Every cell (the typed `#`, its glow and
   scanlines, the cursor, the line under the banner and the area copied to
   the screen) now uses NIRUKIT 0.10.1's pen positions, the same pixels a
-  whole row is drawn at. The banner is also centred on its exact width.
+  whole row is drawn at, and each typing step draws the changed rows
+  whole, as a repaint does, so a glyph whose ink reaches into the next
+  cell (DejaVu Sans Mono) also looks the same either way. The banner is
+  also centred on its exact width.
 - `tests/ascii-repaint.sh` (CI): in a private Xvfb, at 1920x1080 with font
-  size 22 and at 1366x768 with font size 13.7, the screen after the typing
+  size 22 and at 1366x768 with font size 13.7, with the default font and
+  with DejaVu Sans Mono, the screen after the typing
   (with a repaint in the middle of it) must be pixel-identical to the
   screen after a full repaint. It fails on 0.42.1.
 - NIRUKIT 0.10.1.

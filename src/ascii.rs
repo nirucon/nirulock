@@ -489,24 +489,11 @@ impl Lock {
         let glow =
             (!r.done && r.hashes < order().len() && r.hashes > 0).then(|| order()[r.hashes - 1]);
         for screen in self.ascii.screens.clone() {
-            let Some(banner) = self.ascii.renderers.get_mut(&screen.key) else {
+            if !self.ascii.renderers.contains_key(&screen.key) {
                 continue;
-            };
+            }
             for (i, text) in rows.iter().enumerate() {
-                if text.is_empty() {
-                    continue;
-                }
-                banner.draw_left(
-                    &self.surface.c,
-                    self.surface.gc,
-                    self.surface.back,
-                    self.surface.depth,
-                    layout::clamp16(screen.left),
-                    layout::clamp16(screen.top + screen.ascent + screen.row * i as i32),
-                    text,
-                    accent,
-                    pal.background,
-                )?;
+                draw_row(self, &screen, i, text, accent, pal.background)?;
             }
             if let Some((gr, gc)) = glow {
                 draw_hash(self, &screen, gr, gc, pal.foreground, pal.background)?;
@@ -515,19 +502,7 @@ impl Lock {
                 let (x, y, w, h) = screen.banner_rect();
                 scanlines(self, x, y, w, h, pal.background)?;
             }
-            if !line.is_empty() {
-                self.renderer.draw_left(
-                    &self.surface.c,
-                    self.surface.gc,
-                    self.surface.back,
-                    self.surface.depth,
-                    layout::clamp16(screen.tag_left),
-                    layout::clamp16(screen.tag_y),
-                    &line,
-                    pal.muted,
-                    pal.background,
-                )?;
-            }
+            draw_line(self, &screen, &line, pal.muted, pal.background)?;
             if r.cursor {
                 let (x, y, w, h) = screen.cursor_rect(cursor(r));
                 fill(self, x, y, w, h, cursor_colour(r, pal, accent))?;
@@ -561,34 +536,36 @@ impl Lock {
                 let (x, y, w, h) = screen.cursor_rect(at);
                 fill(self, x, y, w, h, pal.background)?;
             }
-            // The character typed before settles into the accent; the new
-            // one glows white until the next.
-            if before.hashes > 0 && r.hashes > before.hashes {
-                let (row, col) = order[before.hashes - 1];
-                draw_hash(self, &screen, row, col, accent, pal.background)?;
+            // The rows that changed are drawn whole again, exactly as a full
+            // repaint draws them: the character typed before settles into
+            // the accent, the new one glows white until the next. Drawing
+            // only the new characters left a neighbour's ink that reaches
+            // into the next cell (DejaVu Sans Mono) different from a repaint.
+            if r.hashes > before.hashes {
+                let typed = banner_rows(r.hashes);
+                let mut rows: Vec<usize> = order[before.hashes.saturating_sub(1)..r.hashes]
+                    .iter()
+                    .map(|&(row, _)| row)
+                    .collect();
+                rows.dedup();
+                for &row in &rows {
+                    draw_row(self, &screen, row, &typed[row], accent, pal.background)?;
+                }
+                if r.hashes < order.len() {
+                    let (row, col) = order[r.hashes - 1];
+                    draw_hash(self, &screen, row, col, pal.foreground, pal.background)?;
+                }
+                if screen.row >= SCANLINE_MIN_ROW {
+                    let (x, _, w, _) = screen.banner_rect();
+                    for &row in &rows {
+                        let y = screen.top + screen.row * row as i32;
+                        scanlines(self, x, y, w, screen.row, pal.background)?;
+                    }
+                }
             }
-            for i in before.hashes..r.hashes {
-                let (row, col) = order[i];
-                let colour = if i + 1 == r.hashes && r.hashes < order.len() {
-                    pal.foreground
-                } else {
-                    accent
-                };
-                draw_hash(self, &screen, row, col, colour, pal.background)?;
-            }
-            for (i, ch) in TAGLINE.chars().enumerate().take(r.line).skip(before.line) {
-                let mut buf = [0u8; 4];
-                self.renderer.draw_left(
-                    &self.surface.c,
-                    self.surface.gc,
-                    self.surface.back,
-                    self.surface.depth,
-                    layout::clamp16(screen.tag_left + cell(&screen.tag_pens, i).0),
-                    layout::clamp16(screen.tag_y),
-                    ch.encode_utf8(&mut buf),
-                    pal.muted,
-                    pal.background,
-                )?;
+            if r.line > before.line {
+                let line: String = TAGLINE.chars().take(r.line).collect();
+                draw_line(self, &screen, &line, pal.muted, pal.background)?;
             }
             if let Some(at) = new_cursor {
                 let (x, y, w, h) = screen.cursor_rect(at);
@@ -622,6 +599,47 @@ fn cursor_colour(r: Reveal, pal: &Palette, accent: u32) -> u32 {
     } else {
         pal.foreground
     }
+}
+
+/// Banner row `row` as typed so far (`text`, a prefix of the row), drawn
+/// whole from the banner's left edge.
+fn draw_row(lock: &mut Lock, s: &Screen, row: usize, text: &str, fg: u32, bg: u32) -> Result<()> {
+    if text.is_empty() {
+        return Ok(());
+    }
+    if let Some(banner) = lock.ascii.renderers.get_mut(&s.key) {
+        banner.draw_left(
+            &lock.surface.c,
+            lock.surface.gc,
+            lock.surface.back,
+            lock.surface.depth,
+            layout::clamp16(s.left),
+            layout::clamp16(s.top + s.ascent + s.row * row as i32),
+            text,
+            fg,
+            bg,
+        )?;
+    }
+    Ok(())
+}
+
+/// The line under the banner as typed so far, drawn whole.
+fn draw_line(lock: &mut Lock, s: &Screen, text: &str, fg: u32, bg: u32) -> Result<()> {
+    if text.is_empty() {
+        return Ok(());
+    }
+    lock.renderer.draw_left(
+        &lock.surface.c,
+        lock.surface.gc,
+        lock.surface.back,
+        lock.surface.depth,
+        layout::clamp16(s.tag_left),
+        layout::clamp16(s.tag_y),
+        text,
+        fg,
+        bg,
+    )?;
+    Ok(())
 }
 
 /// One `#` of the banner at (row, column), with its scanlines.
