@@ -220,37 +220,79 @@ pub fn banner_colour(accent: u32, foreground: u32, background: u32) -> u32 {
 }
 
 /// The banner and line laid out on one monitor.
-#[derive(Clone, Copy, Debug)]
+///
+/// Every cell is placed with the renderer's own pen positions
+/// ([`TextRenderer::pen_offsets`]), the same pixels a whole row drawn with
+/// `draw_left` lands on. A column times the width of one `#` (rounded up)
+/// put the characters typed one by one up to a character right of a row
+/// drawn whole by a full repaint (music starting during the typing).
+#[derive(Clone, Debug)]
 struct Screen {
     /// The banner font's size, as `f32::to_bits`, the renderer cache key.
     key: u32,
     left: i32,
     top: i32,
-    /// Banner row height, ascent and advance (monospace).
+    /// Banner row height and ascent.
     row: i32,
     ascent: i32,
-    adv: i32,
-    /// The line: left edge, baseline, advance per character, ascent and
-    /// descent.
+    /// Per banner row, the pen before each column, one column past the
+    /// row's end included (where the cursor stands after its last `#`).
+    pens: Vec<Vec<i32>>,
+    /// The line: left edge, baseline, ascent and descent.
     tag_left: i32,
     tag_y: i32,
-    tag_adv: i32,
     tag_ascent: i32,
     tag_descent: i32,
+    /// The pen before each character of the line, two spaces past its end
+    /// included (where the finished cursor stands).
+    tag_pens: Vec<i32>,
+}
+
+/// Pens for `text` with `extra` spaces after it: `text` drawn whole and
+/// each of its characters drawn alone at its pen give the same pixels.
+fn pens_of(renderer: &TextRenderer, text: &str, extra: usize) -> Vec<i32> {
+    renderer.pen_offsets(&format!("{text}{}", " ".repeat(extra)))
+}
+
+/// Pen `i` of `pens` and the width of its cell.
+fn cell(pens: &[i32], i: usize) -> (i32, i32) {
+    let last = pens.len().saturating_sub(2);
+    let i = i.min(last);
+    let x = pens.get(i).copied().unwrap_or(0);
+    let w = pens.get(i + 1).map_or(1, |next| next - x);
+    (x, w.max(1))
 }
 
 impl Screen {
+    /// The width of one banner column (for margins only).
+    fn adv(&self) -> i32 {
+        self.pens.first().map_or(1, |p| cell(p, 0).1)
+    }
+
     fn banner_rect(&self) -> (i32, i32, i32, i32) {
-        let w = self.adv * BANNER[0].chars().count() as i32;
+        let columns = BANNER[0].chars().count();
+        let w = self
+            .pens
+            .iter()
+            .map(|p| cell(p, columns).0)
+            .max()
+            .unwrap_or(1);
         (self.left, self.top, w, self.row * BANNER.len() as i32)
+    }
+
+    /// Where `#` at (row, column) is drawn: its pen and its cell's width.
+    fn hash_x(&self, row: usize, col: usize) -> (i32, i32) {
+        let (x, w) = self.pens.get(row).map_or((0, 1), |p| cell(p, col));
+        (self.left + x, w)
     }
 
     /// The whole text block, for copying to the screen.
     fn block(&self) -> (i16, i16, u16, u16) {
         let (x, y, w, _) = self.banner_rect();
-        let tag_right = self.tag_left + self.tag_adv * (TAGLINE.chars().count() as i32 + 3);
-        let left = x.min(self.tag_left) - self.adv;
-        let right = (x + w).max(tag_right) + self.adv;
+        let adv = self.adv();
+        let tag_right = self.tag_left + self.tag_pens.last().copied().unwrap_or(0) + adv;
+        let left = x.min(self.tag_left) - adv;
+        let right = (x + w).max(tag_right) + adv;
         let bottom = self.tag_y + self.tag_descent + 2;
         rect16(left, y, right - left, bottom - y)
     }
@@ -259,19 +301,18 @@ impl Screen {
         match at {
             Cursor::Banner(r, c) => {
                 let h = self.row * 8 / 10;
+                let (x, w) = self.hash_x(r, c);
+                rect16(x, self.top + self.row * r as i32 + (self.row - h) / 2, w, h)
+            }
+            Cursor::Line(i) => {
+                let (x, w) = cell(&self.tag_pens, i);
                 rect16(
-                    self.left + self.adv * c as i32,
-                    self.top + self.row * r as i32 + (self.row - h) / 2,
-                    self.adv,
-                    h,
+                    self.tag_left + x,
+                    self.tag_y - self.tag_ascent,
+                    w,
+                    self.tag_ascent + self.tag_descent / 2,
                 )
             }
-            Cursor::Line(i) => rect16(
-                self.tag_left + self.tag_adv * i as i32,
-                self.tag_y - self.tag_ascent,
-                self.tag_adv,
-                self.tag_ascent + self.tag_descent / 2,
-            ),
         }
     }
 }
@@ -326,7 +367,7 @@ impl Lock {
         let line = i32::from(self.renderer.line_height()).max(1);
         let advance = f32::from(self.renderer.width("#")) / base;
         let line_ratio = line as f32 / base;
-        let tag_adv = i32::from(self.renderer.width("A"));
+        let tag_pens = pens_of(&self.renderer, TAGLINE, 2);
         let tag_ascent = i32::from(self.renderer.ascent());
         let tag_descent = i32::from(self.renderer.descent());
         let music = self.music.is_some();
@@ -356,8 +397,12 @@ impl Lock {
                 .or_insert_with(|| self.renderer.at_size(size));
             let row = i32::from(renderer.line_height()).max(1);
             let ascent = i32::from(renderer.ascent());
-            let adv = i32::from(renderer.width("#")).max(1);
-            let banner_w = adv * BANNER[0].chars().count() as i32;
+            let pens: Vec<Vec<i32>> = BANNER.iter().map(|r| pens_of(renderer, r, 1)).collect();
+            let banner_w = pens
+                .iter()
+                .map(|p| cell(p, BANNER[0].chars().count()).0)
+                .max()
+                .unwrap_or(1);
             let banner_h = row * BANNER.len() as i32;
             let (sx, sy) = (i32::from(screen.x), i32::from(screen.y));
             let (sw, sh) = (i32::from(screen.width), i32::from(screen.height));
@@ -382,12 +427,12 @@ impl Lock {
                 top,
                 row,
                 ascent,
-                adv,
+                pens,
                 tag_left: centre - tag_w / 2,
                 tag_y,
-                tag_adv,
                 tag_ascent,
                 tag_descent,
+                tag_pens: tag_pens.clone(),
             });
             if prompt {
                 let mut y = tag_y + tag_descent;
@@ -538,7 +583,7 @@ impl Lock {
                     self.surface.gc,
                     self.surface.back,
                     self.surface.depth,
-                    layout::clamp16(screen.tag_left + screen.tag_adv * i as i32),
+                    layout::clamp16(screen.tag_left + cell(&screen.tag_pens, i).0),
                     layout::clamp16(screen.tag_y),
                     ch.encode_utf8(&mut buf),
                     pal.muted,
@@ -581,7 +626,7 @@ fn cursor_colour(r: Reveal, pal: &Palette, accent: u32) -> u32 {
 
 /// One `#` of the banner at (row, column), with its scanlines.
 fn draw_hash(lock: &mut Lock, s: &Screen, row: usize, col: usize, fg: u32, bg: u32) -> Result<()> {
-    let x = s.left + s.adv * col as i32;
+    let (x, w) = s.hash_x(row, col);
     let top = s.top + s.row * row as i32;
     if let Some(banner) = lock.ascii.renderers.get_mut(&s.key) {
         banner.draw_left(
@@ -597,7 +642,7 @@ fn draw_hash(lock: &mut Lock, s: &Screen, row: usize, col: usize, fg: u32, bg: u
         )?;
     }
     if s.row >= SCANLINE_MIN_ROW {
-        scanlines(lock, x, top, s.adv, s.row, bg)?;
+        scanlines(lock, x, top, w, s.row, bg)?;
     }
     Ok(())
 }

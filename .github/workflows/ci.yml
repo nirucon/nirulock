@@ -72,6 +72,10 @@ jobs:
       # NIRUNOTIFY socket; nothing is played.
       - name: Typing click for keys that change the entry
         run: sh tests/typing-sound.sh target/release/nirulock :182
+      # The ascii banner typed one character at a time and drawn whole by a
+      # repaint land on the same pixels (no drift after music starts).
+      - name: ascii layout typed and repainted alike
+        run: sh tests/ascii-repaint.sh target/release/nirulock :188
       # K4: no account, no lock; never a fallback to $USER or root.
       - name: A process without an account refuses to lock
         run: |

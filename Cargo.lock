@@ -225,8 +225,8 @@ dependencies = [
 
 [[package]]
 name = "nirukit"
-version = "0.10.0"
-source = "git+https://github.com/nirucon/nirukit?tag=v0.10.0#bc43ae559f44047c0848fef04d68a238cb6aeab9"
+version = "0.10.1"
+source = "git+https://github.com/nirucon/nirukit?tag=v0.10.1#c67a2804e6f60b2b1d9bbc426a3e683bb3c548b4"
 dependencies = [
  "ab_glyph",
  "chrono",
@@ -240,7 +240,7 @@ dependencies = [
 
 [[package]]
 name = "nirulock"
-version = "0.42.1"
+version = "0.42.2"
 dependencies = [
  "ab_glyph",
  "chrono",

@@ -3,6 +3,24 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.42.2 (2026-12-11)
+
+- **The ascii banner no longer drifts right after a repaint during the
+  typing.** In the `ascii` and `ascii-cava` layouts, music starting (or a
+  key) while the banner was being typed repainted it whole, and the rows
+  typed after that sat up to a character right of the rows above them until
+  the next repaint (Escape). A character typed alone was placed at its
+  column times the width of one `#` rounded up, while a row drawn whole
+  moves by the exact advances. Every cell (the typed `#`, its glow and
+  scanlines, the cursor, the line under the banner and the area copied to
+  the screen) now uses NIRUKIT 0.10.1's pen positions, the same pixels a
+  whole row is drawn at. The banner is also centred on its exact width.
+- `tests/ascii-repaint.sh` (CI): in a private Xvfb, at 1920x1080 with font
+  size 22 and at 1366x768 with font size 13.7, the screen after the typing
+  (with a repaint in the middle of it) must be pixel-identical to the
+  screen after a full repaint. It fails on 0.42.1.
+- NIRUKIT 0.10.1.
+
 ## 0.42.1 (2026-12-10)
 
 - **Bad values in lock.toml are named, and only they fall back.** One bad
