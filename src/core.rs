@@ -341,7 +341,42 @@ pub fn find_note_font() -> Option<String> {
     .map(|candidate| candidate.to_string())
 }
 
-/// Pick an optional runic font. The lock/saver never requires one: if it is
+/// The file of a Nirufont family, only when fontconfig really has that
+/// family: `fc-match` always answers with some font, and anything but the
+/// asked family means Nirufont is not installed.
+fn nirufont_file(pattern: &str, family: &str) -> Option<String> {
+    let out = std::process::Command::new("fc-match")
+        .args(["-f", "%{family}\n%{file}", pattern])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let (families, path) = text.split_once('\n')?;
+    families
+        .split(',')
+        .any(|f| f.trim() == family)
+        .then(|| path.trim().to_string())
+        .filter(|path| std::path::Path::new(path).is_file())
+}
+
+/// Nirufont Sans for the quotes and the runic layout's transliteration, when
+/// installed. Without Nirufont they stay in the theme's monospace font, as
+/// before.
+pub fn find_sans_font() -> Option<String> {
+    nirufont_file(nirukit::look::SANS_PATTERN, "Nirufont Sans")
+}
+
+/// Nirufont Elderfuthark Carved, the runes the `runic` layout carves the
+/// Hávamál stanzas in, when installed.
+pub fn find_carved_font() -> Option<String> {
+    nirufont_file(
+        nirukit::look::RUNES_CARVED_PATTERN,
+        "Nirufont Elderfuthark Carved",
+    )
+}
+
+/// Pick an optional runic font: `rune_font_path`, Nirufont Elderfuthark
+/// Carved, then Noto Sans Runic. The lock/saver never requires one: if it is
 /// missing, the runic layout simply omits the ornament rather than drawing
 /// missing-glyph boxes.
 pub fn find_rune_font(explicit: Option<&str>) -> Option<String> {
@@ -349,6 +384,9 @@ pub fn find_rune_font(explicit: Option<&str>) -> Option<String> {
         if std::path::Path::new(path).is_file() {
             return Some(path.to_string());
         }
+    }
+    if let Some(path) = find_carved_font() {
+        return Some(path);
     }
     if let Ok(out) = std::process::Command::new("fc-match")
         .args(["-f", "%{file}", "Noto Sans Runic:style=Regular"])
@@ -383,6 +421,17 @@ mod tests {
         assert_eq!(away_text(12 * 60), "afk 12 min");
         assert_eq!(away_text(64 * 60), "afk 1 h 04 min");
         assert_eq!(away_text(3 * 3600 + 5 * 60), "afk 3 h 05 min");
+    }
+
+    #[test]
+    fn nirufont_lookups_never_name_another_family() {
+        // With or without Nirufont (CI has none): a path is only returned
+        // for the asked family, and it exists.
+        for path in [find_sans_font(), find_carved_font()].into_iter().flatten() {
+            assert!(std::path::Path::new(&path).is_file());
+            assert!(path.contains("Nirufont"), "{path}");
+        }
+        assert_eq!(nirufont_file("No Such Font Family 9", "No Such"), None);
     }
 
     #[test]

@@ -1,4 +1,6 @@
 # ~/.config/niruui/lock.toml; every setting is optional.
+# The font: Nirufont Mono when installed, else JetBrains Mono, else DejaVu
+# Sans Mono. A font_path you set wins (quotes then use it too).
 # font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 font_size = 22.0
 
@@ -95,9 +97,17 @@ show_hostname = false
 # minimal, without the spectrum or quotes, and with reduced motion.
 battery_saver = false
 
-# Optional: use a specific runic font. The runic layout omits its ornament if
-# no rune font is available; it never draws missing-glyph boxes.
+# Optional: use a specific runic font for the runic layout's ornament row
+# (by default Nirufont Elderfuthark Carved, else Noto Sans Runic). The runic
+# layout omits its ornament if no rune font is available; it never draws
+# missing-glyph boxes.
 # rune_font_path = "/usr/share/fonts/truetype/noto/NotoSansRunic-Regular.ttf"
+
+# The runic layout carves a Hávamál stanza (the havamal-* collections and
+# ~/.config/niru/quotes.txt) in Nirufont Elderfuthark Carved over its Latin
+# text, a new one every five minutes. Without that font the stanza shows as
+# plain text. false: the old layout with only the ornamental rune row.
+quote_runes = true
 
 # Pause music while the screen is locked. On by default, but only for the
 # lock reasons in `on` (see `nirulock --help`): by default only when you lock

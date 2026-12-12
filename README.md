@@ -152,11 +152,43 @@ Choose one with `layout`:
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
 | `minimal` | Centred clock, lock state, away time and prompt |
 | `terminal` | Left-aligned monospace screen with a `~$ lock` line |
-| `runic` | The minimal composition with a discreet rune row when a runic font is available (ornamental only) |
+| `runic` | The minimal composition under a Hávamál stanza carved in runes (Nirufont Elderfuthark Carved) over its Latin text; with `quote_runes = false`, or without Nirufont, see below |
 | `corner` | Clock top-left, away time at the bottom, prompt centred |
 
 The hostname is not shown unless you set `show_hostname = true`; it then
 appears under the clock (`hostname:~$ lock` in `terminal`).
+
+### Fonts and icons
+
+The clock, prompt and labels use the theme's monospace font, Nirufont Mono
+when Nirufont is installed (NIRUX installs it), else JetBrains Mono or
+DejaVu Sans Mono as before; `font_path` still wins. The `cava` layout's
+quotes and the runic stanzas' Latin lines use Nirufont Sans when it is
+installed and no `font_path` is set, else the monospace font. With Nirufont
+the lock state, a wrong password and Caps Lock carry Nirufont icons (lock,
+auth-fail, caps-lock) and the pause music's note is the music-note icon;
+without it they are the plain words as before.
+
+### Hávamál in runes
+
+In the `runic` layout (`quote_runes = true`, the default) a stanza of
+Hávamál is carved line by line in Nirufont Elderfuthark Carved, each rune
+line over the Latin line it spells, with the source below; a new stanza
+comes every five minutes, and only stanzas that fit the screen are chosen.
+The stanzas are the `havamal-*` collections and your own
+`~/.config/niru/quotes.txt` (or the `havamal`/`quotes` patterns you list in
+`quotes`). Without Nirufont Elderfuthark the stanza is shown as plain text
+(the rune row ornament from another runic font stays, if one
+is installed). `quote_runes = false` gives the old composition with the
+ornamental rune row.
+
+The transliteration is a readable modern spelling in the 24 runes of the
+Elder Futhark: ᚠ f, ᚢ u (also ú, ü, y, ý), ᚦ th (also þ, ð), ᚨ a (also á,
+å), ᚱ r, ᚲ k (also c, ck, q; x is ᚲᛊ), ᚷ g, ᚹ v and w, ᚺ h, ᚾ n, ᛁ i (also
+í), ᛃ j, ᛇ ei, ᛈ p, ᛉ z, ᛊ s, ᛏ t, ᛒ b, ᛖ e (also é, ä, æ), ᛗ m, ᛚ l, ᛜ ng,
+ᛞ d and ᛟ o (also ó, ö, ø). Case does not matter, a doubled letter is carved
+once (`alla` is ᚨᛚᚨ), words are separated by ᛫, and digits, punctuation and
+letters without a rune are left out. The table is in `src/runes.rs`.
 
 The two ascii layouts look like an old terminal. The banner is typed one `#`
 at a time (about seven seconds in all, the same pace as NIRUSCREENSAVER's
@@ -653,6 +685,7 @@ battery_saver = false      # true: a still, simpler lock screen on battery
 font_size = 22.0
 # font_path = "/path/to/font.ttf"
 # rune_font_path = "/path/to/runic.ttf"
+quote_runes = true         # runic layout: a Hávamál stanza in runes over its Latin text
 
 [pause_music]              # on by default, for manual locks only
 enabled = true

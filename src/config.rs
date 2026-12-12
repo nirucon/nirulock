@@ -172,6 +172,10 @@ pub const DEFAULT_WARNING: u32 = 0xd7b36a;
 pub struct Config {
     pub font_path: Option<String>,
     pub rune_font_path: Option<String>,
+    /// The `runic` layout carves a Hávamál stanza in Nirufont Elderfuthark
+    /// Carved over its Latin text (plain text without that font). On by
+    /// default; false keeps the rune row ornament.
+    pub quote_runes: bool,
     pub font_size: f32,
     pub layout: Layout,
     /// Draw the CAVA spectrum in the `cava` layout.
@@ -278,6 +282,7 @@ const KNOWN_KEYS: &[&str] = &[
     "spectrum_smoothing",
     "quotes",
     "rune_font_path",
+    "quote_runes",
     "show_hostname",
     "battery_saver",
     "pause_music",
@@ -514,6 +519,7 @@ impl Default for Config {
         Self {
             font_path: None,
             rune_font_path: None,
+            quote_runes: true,
             font_size: 22.0,
             layout: Layout::AsciiCava,
             visualizer: true,
@@ -715,6 +721,9 @@ impl Config {
                 None => check.bad("font_size", x, "must be a number from 8 to 400"),
             }
         }
+        if let Some(enabled) = check.boolean(v, "quote_runes") {
+            cfg.quote_runes = enabled;
+        }
         if let Some(enabled) = check.boolean(v, "show_hostname") {
             cfg.show_hostname = enabled;
         }
@@ -850,7 +859,7 @@ impl Config {
 
     pub fn describe(&self) -> String {
         format!(
-            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\npause music: {}",
+            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nquote runes: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\npause music: {}",
             config_file().display(),
             self.font_size,
             self.font_path.as_deref().unwrap_or("auto"),
@@ -860,6 +869,7 @@ impl Config {
             self.panel_mode().as_str(),
             self.quotes.join(", "),
             self.rune_font_path.as_deref().unwrap_or("auto"),
+            if self.quote_runes { "on" } else { "off" },
             self.lock_timeout_minutes,
             if self.show_hostname { "on" } else { "off" },
             if self.battery_saver { "on" } else { "off" },
@@ -1181,6 +1191,13 @@ mod tests {
         assert!(!Config::default().show_hostname);
         let v: toml::Value = "show_hostname = true".parse().unwrap();
         assert!(Config::from_value(&v).unwrap().show_hostname);
+    }
+
+    #[test]
+    fn quote_runes_is_on_unless_turned_off() {
+        assert!(Config::default().quote_runes);
+        let v: toml::Value = "quote_runes = false".parse().unwrap();
+        assert!(!Config::from_value(&v).unwrap().quote_runes);
     }
 
     fn report(text: &str) -> (Config, Report) {

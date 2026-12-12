@@ -189,7 +189,7 @@ the PSID/RSID header for a SID tune (Latin-1, control characters removed):
 title is unknown. For an audio file it comes from the file name:
 `nirux-1-ginnungagap.ogg` is `♪ Ginnungagap  ·  NIRUX 1  ·  Esc stops the
 music`, any other file its name with `-` and `_` as spaces.
-When the theme font has no `♪`, it is drawn from DejaVu Sans, or left out.
+With Nirufont the note is its `music-note` icon. Otherwise, when the theme font has no `♪`, it is drawn from DejaVu Sans, or left out.
 
 **Isolation.** The player is a child of the lock owned by the same user (the
 lock has no privileges), in its own session and process group without a

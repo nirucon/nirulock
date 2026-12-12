@@ -3,6 +3,40 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.43.0 (2026-12-12)
+
+Nirufont is the lock screen's font, with the old fonts as fallback. Built on
+NIRUKIT 0.11.0.
+
+- **Nirufont.** The clock, prompt and labels use Nirufont Mono when it is
+  installed (NIRUKIT 0.11.0 puts it first in the suite's monospace pattern),
+  else JetBrains Mono or DejaVu Sans Mono as before. The `cava` layout's
+  quotes use Nirufont Sans. A `font_path` you set still wins, for the quotes
+  too.
+- **Icons.** With Nirufont the lock state reads with the `lock` icon, a
+  wrong password or PAM's message with the solid `auth-fail` icon, Caps
+  Lock with the solid `caps-lock` icon, and the pause music's note is the
+  `music-note` icon. Each is checked against the font in use; without
+  Nirufont the lines are the plain words as before.
+- **Hávamál in runes.** The `runic` layout carves a Hávamál stanza in
+  Nirufont Elderfuthark Carved, each line over the Latin line it spells and
+  the source below, a new stanza every five minutes (only stanzas that fit
+  the screen). The stanzas are the `havamal-*` collections and your own
+  `~/.config/niru/quotes.txt`. The clock and prompt move down to make room.
+  Without Nirufont Elderfuthark the stanza is plain Latin text and the old
+  rune row ornament stays when another runic font is installed. New key
+  `quote_runes` (default true); false keeps the old runic layout. The
+  ornament row now prefers Nirufont Elderfuthark Carved over Noto Sans
+  Runic.
+- The transliteration (`src/runes.rs`, shared verbatim with NIRUSCREENSAVER,
+  `tests/twin-drift.sh` compares the two) is a documented modern spelling in
+  the 24 Elder Futhark runes: Swedish and Old Norse letters included (å as
+  ᚨ, ä and æ as ᛖ, ö and ø as ᛟ, þ and ð as ᚦ), th, ng, ei and ck as one
+  rune, a doubled letter carved once, words separated by ᛫, everything else
+  left out.
+- The rune font is looked up only for the `runic` layout, Nirufont Sans only
+  for the layouts that use it.
+
 ## 0.42.2 (2026-12-11)
 
 - **The ascii banner no longer drifts right after a repaint during the

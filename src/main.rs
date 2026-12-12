@@ -32,12 +32,14 @@ mod keyboard;
 mod layout;
 mod modem;
 mod pam;
+mod runes;
 mod satie;
 mod secret;
 mod sound;
 mod vintage;
 // The SID, CAVA, quote and text parts NIRUSCREENSAVER shares, and the 8x8
 // pixel font, come from NIRUKIT (feature `retro`).
+use nirukit::icons as nf;
 use nirukit::pixfont;
 use nirukit::retro::{audio, cava, music, palette, quotes, reason, visual};
 
@@ -200,6 +202,8 @@ struct Lock {
     renderer: core::TextRenderer,
     clock_renderer: core::TextRenderer,
     rune_renderer: Option<core::TextRenderer>,
+    /// The `runic` layout's Hávamál stanza (`quote_runes`).
+    carving: Option<runes::Carving>,
     /// The `cava` layout's panel: the spectrum or a quote.
     visual: Option<visual::Visual>,
     /// Display power, followed only while the panel or the music needs it.
@@ -294,6 +298,20 @@ impl Lock {
         let setup = surface.c.setup().clone();
         let renderer = core::TextRenderer::new(&font, cfg.font_size, &setup)?;
         let clock_renderer = renderer.at_size((cfg.font_size * 2.4).max(cfg.font_size + 8.0));
+        // Nirufont Sans for the `cava` layout's quotes and the runic
+        // stanzas' Latin lines. Without Nirufont, or with a `font_path` the
+        // user chose, they stay in the theme font as before.
+        let wants_sans = cfg.font_path.is_none()
+            && match cfg.layout {
+                config::Layout::Cava => cfg.panel_mode() != visual::Mode::None,
+                config::Layout::Runic => cfg.quote_runes,
+                _ => false,
+            };
+        let sans = wants_sans
+            .then(core::find_sans_font)
+            .flatten()
+            .and_then(|font| core::TextRenderer::new(&font, cfg.font_size, &setup).ok())
+            .filter(|sans| "ÅÄÖåäöAz".chars().all(|c| sans.has_glyph(c)));
         // No file or sound-server I/O here: the quote collections and the audio
         // detector are read on their own threads.
         let visual =
@@ -301,7 +319,9 @@ impl Lock {
                 visual::Visual::new(
                     cfg.panel_mode(),
                     true,
-                    &renderer,
+                    sans.as_ref()
+                        .filter(|_| cfg.layout == config::Layout::Cava)
+                        .unwrap_or(&renderer),
                     cfg.font_size,
                     "nirulock",
                     &cfg.quotes,
@@ -347,7 +367,24 @@ impl Lock {
             .flatten()
             .and_then(|font| core::TextRenderer::new(&font, info_size, &setup).ok())
             .filter(|r| r.has_glyph(NOTE));
-        let rune_renderer = core::find_rune_font(cfg.rune_font_path.as_deref())
+        let runic = cfg.layout == config::Layout::Runic;
+        // The stanzas are carved only in Nirufont Elderfuthark Carved (and
+        // only when it holds every rune the transliteration writes); else
+        // their Latin text shows alone, in the larger size.
+        let carving = (runic && cfg.quote_runes).then(|| {
+            let carved = core::find_carved_font()
+                .and_then(|font| core::TextRenderer::new(&font, cfg.font_size * 1.5, &setup).ok());
+            let size = if carved.is_some() {
+                info_size
+            } else {
+                cfg.font_size
+            };
+            let latin = sans.as_ref().unwrap_or(&renderer).at_size(size);
+            runes::Carving::new(runes::Stanzas::new(&cfg.quotes), carved, latin)
+        });
+        let rune_renderer = (runic && carving.as_ref().is_none_or(|c| c.carved.is_none()))
+            .then(|| core::find_rune_font(cfg.rune_font_path.as_deref()))
+            .flatten()
             .map(|font| core::TextRenderer::new(&font, cfg.font_size * 2.0, &setup))
             .transpose()?
             // fc-match always names some font; one without the runes would
@@ -381,6 +418,7 @@ impl Lock {
             renderer,
             clock_renderer,
             rune_renderer,
+            carving,
             visual,
             power,
             music,
@@ -719,6 +757,14 @@ impl Lock {
         let area = self.prompt_area;
         let (centre, mid) = area.centre();
         let line = self.renderer.line_height();
+        // The runic layout's stanza takes the upper part of the screen; the
+        // clock, prompt and status move down to make room for it.
+        let mid = if self.cfg.layout == config::Layout::Runic && self.carving.is_some() {
+            mid.saturating_add(line.saturating_mul(3))
+        } else {
+            mid
+        };
+        let locked = with_icon(&self.renderer, nf::LOCK, "locked");
         let hostname = if self.cfg.show_hostname {
             core::hostname()
         } else {
@@ -861,7 +907,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     mid,
-                    "locked",
+                    &locked,
                     pal.focus,
                 )?;
                 draw(
@@ -923,6 +969,22 @@ impl Lock {
                 }
             }
             config::Layout::Runic => {
+                if let Some(carving) = self.carving.as_mut() {
+                    // Above the ornament row when there is one, else above
+                    // the clock.
+                    let above = if self.rune_renderer.is_some() { 8 } else { 5 };
+                    let bottom = i32::from(mid) - i32::from(line) * above - i32::from(line) / 2;
+                    let top = i32::from(area.y) + i32::from(line) * 2;
+                    carving.draw(
+                        &self.surface,
+                        centre,
+                        top,
+                        bottom,
+                        i32::from(area.width) * 9 / 10,
+                        self.started.elapsed().as_secs() / 60,
+                        &pal,
+                    )?;
+                }
                 if let Some(rune) = self.rune_renderer.as_mut() {
                     rune.draw_centred(
                         &self.surface.c,
@@ -954,7 +1016,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     mid,
-                    "locked",
+                    &locked,
                     pal.focus,
                 )?;
                 draw(
@@ -1023,7 +1085,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     mid,
-                    "locked",
+                    &locked,
                     pal.focus,
                 )?;
                 entry(&mut self.renderer, &mut self.surface, mid + line * 2)?;
@@ -1202,7 +1264,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     y(l.locked),
-                    "locked",
+                    &locked,
                     pal.focus,
                 )?;
                 entry(&mut self.renderer, &mut self.surface, y(l.entry))?;
@@ -1230,6 +1292,7 @@ impl Lock {
             l.panel.width.max(l.column * 3 / 4)
         });
         if let Some(info) = self.fitted_info(info_max) {
+            let info = self.note_text(&info).into_owned();
             let at = match self.cfg.layout {
                 config::Layout::Minimal | config::Layout::Runic => (None, mid - line * 3),
                 config::Layout::Terminal => (
@@ -1310,8 +1373,14 @@ impl Lock {
         match (self.state, self.pam_message.as_ref()) {
             // For two seconds after a failure: the reason, in the warning
             // colour. PAM's own words win over the generic message.
-            (State::Wrong, Some(message)) => lines.push((message.clone(), self.cfg.warning)),
-            (State::Wrong, None) => lines.push((self.message.clone(), self.cfg.warning)),
+            (State::Wrong, Some(message)) => lines.push((
+                with_icon(&self.renderer, nf::solid(nf::AUTH_FAIL), message),
+                self.cfg.warning,
+            )),
+            (State::Wrong, None) => lines.push((
+                with_icon(&self.renderer, nf::solid(nf::AUTH_FAIL), &self.message),
+                self.cfg.warning,
+            )),
             // Afterwards PAM's message (a faillock lockout) stays readable.
             (State::Prompt, Some(message)) => lines.push((message.clone(), pal.muted)),
             _ => {}
@@ -1320,7 +1389,10 @@ impl Lock {
             lines.push((failed_text(self.failed), pal.muted));
         }
         if self.caps {
-            lines.push(("Caps Lock".to_string(), pal.focus));
+            lines.push((
+                with_icon(&self.renderer, nf::solid(nf::CAPS_LOCK), "Caps Lock"),
+                pal.focus,
+            ));
         }
         lines
     }
@@ -1800,9 +1872,22 @@ impl Lock {
         false
     }
 
+    /// The info line with its note as Nirufont's music-note icon when the
+    /// info font has that icon (Nirufont); else as it was.
+    fn note_text<'a>(&self, text: &'a str) -> std::borrow::Cow<'a, str> {
+        match text.strip_prefix(NOTE) {
+            Some(rest) if self.info_renderer.has_glyph(nf::MUSIC_NOTE) => {
+                format!("{}{rest}", nf::MUSIC_NOTE).into()
+            }
+            _ => text.into(),
+        }
+    }
+
     /// The info line's width. Without the note in the theme font it comes
     /// from `note_renderer`, or is left out when no font has one.
     fn info_width(&self, text: &str) -> i32 {
+        let text = self.note_text(text);
+        let text = text.as_ref();
         match text.strip_prefix(NOTE) {
             Some(rest) if !self.info_renderer.has_glyph(NOTE) => {
                 match self.note_renderer.as_ref() {
@@ -1913,6 +1998,16 @@ fn layout_tune(layout: config::Layout) -> Option<std::path::PathBuf> {
 
 /// The pause music's note.
 const NOTE: char = '♪';
+
+/// `label` after `icon` when `renderer` draws the icon (the theme font is
+/// Nirufont), else `label` alone, as before Nirufont.
+fn with_icon(renderer: &core::TextRenderer, icon: char, label: &str) -> String {
+    if renderer.has_glyph(icon) {
+        format!("{icon} {label}")
+    } else {
+        label.to_string()
+    }
+}
 
 /// Wait on X, the bounded authentication worker, the CAVA silence wake-up and
 /// the panel's detector/loader wake-up without periodic polling. Returns which
