@@ -27,6 +27,7 @@ mod demo;
 mod display;
 mod grabs;
 mod hacker;
+mod haxxrain;
 mod jussi;
 mod keyboard;
 mod layout;
@@ -245,6 +246,8 @@ struct Lock {
     jussi: jussi::State,
     bbs: bbs::State,
     hacker: hacker::State,
+    /// The `haxxrain` layout.
+    haxxrain: haxxrain::State,
     /// The `hifi`, `board` and `noir` layouts.
     vintage: vintage::State,
     /// One of their helpers wrote to its wake-up socket.
@@ -330,7 +333,10 @@ impl Lock {
         // The music thread scans the folder and looks for sidplayfp itself;
         // nothing here waits for it. Only the lock reasons in
         // `pause_music.on` (by default a manual lock) start it at all.
-        let music = if cfg.layout == config::Layout::Noir {
+        let music = if cfg.layout == config::Layout::Haxxrain {
+            // NIRUX haxxrain is silent: no pause music, no sound at all.
+            None
+        } else if cfg.layout == config::Layout::Noir {
             // The noir room has no pause music: only its rain, when
             // `[noir] rain_sound = true`, for the reasons in `pause_music.on`.
             let settings = music::Settings {
@@ -447,6 +453,7 @@ impl Lock {
             jussi: jussi::State::default(),
             bbs: bbs::State::default(),
             hacker: hacker::State::default(),
+            haxxrain: haxxrain::State::default(),
             vintage: vintage::State::default(),
             vintage_woke: false,
             spectrum_rect: None,
@@ -494,8 +501,11 @@ impl Lock {
         // `niructl` uses it before suspending or reporting a lock as active.
         lock.publish_ready(true)?;
         lock.ready = true;
-        // The NIRUX lock chime (off unless enabled in sounds.toml).
-        sound::play("lock");
+        // The NIRUX lock chime (off unless enabled in sounds.toml). NIRUX
+        // haxxrain makes no sound at all.
+        if !lock.silent() {
+            sound::play("lock");
+        }
         Ok(lock)
     }
 
@@ -750,6 +760,11 @@ impl Lock {
             // The console draws the prompt and everything else itself.
             self.spectrum_rect = None;
             return self.hacker_draw();
+        }
+        if self.cfg.layout == config::Layout::Haxxrain {
+            // The rain draws the prompt under its logo itself.
+            self.spectrum_rect = None;
+            return self.haxxrain_draw();
         }
         let pal = self.cfg.palette.clone();
         self.surface.clear(pal.background)?;
@@ -1150,7 +1165,7 @@ impl Lock {
                 }
             }
             // Drawn by `bbs_draw` before any of this.
-            config::Layout::Bbs | config::Layout::Hacker => {}
+            config::Layout::Bbs | config::Layout::Hacker | config::Layout::Haxxrain => {}
             config::Layout::Demo
             | config::Layout::Attract
             | config::Layout::Satie
@@ -1315,6 +1330,7 @@ impl Lock {
                 | config::Layout::Jussi
                 | config::Layout::Bbs
                 | config::Layout::Hacker
+                | config::Layout::Haxxrain
                 | config::Layout::Hifi
                 | config::Layout::Board
                 | config::Layout::Noir => (None, ascii_info.unwrap_or(mid - line * 3)),
@@ -1470,7 +1486,9 @@ impl Lock {
                 self.trace("password accepted, idle clock told");
                 // The unlock chime (off unless enabled), after the session is
                 // already back: delivering the request is bounded.
-                sound::play_before_exit("unlock", std::time::Duration::from_millis(150));
+                if !self.silent() {
+                    sound::play_before_exit("unlock", std::time::Duration::from_millis(150));
+                }
                 // process::exit skips destructors: stop CAVA and remove its
                 // temporary config explicitly. The audio detector is told to
                 // stop and is not waited for.
@@ -1486,7 +1504,9 @@ impl Lock {
                 self.pam_message = outcome.message;
                 self.failed = self.failed.saturating_add(1);
                 // A low, soft thud for a rejected password.
-                sound::play("auth-fail");
+                if !self.silent() {
+                    sound::play("auth-fail");
+                }
             }
             Err(e) => {
                 self.state = State::Wrong;
@@ -1513,8 +1533,13 @@ impl Lock {
 
     /// The typing click, only when the key changed the entry. It is queued
     /// for another thread and never delays the key or PAM.
+    /// The layouts that make no sound at all: NIRUX haxxrain.
+    fn silent(&self) -> bool {
+        self.cfg.layout == config::Layout::Haxxrain
+    }
+
     fn typed(&mut self, keycode: u8, time: u32, before: usize) {
-        if self.input.len() != before {
+        if self.input.len() != before && !self.silent() {
             self.typing.key(keycode, time);
         } else {
             self.typing.other_key(keycode, time);
@@ -1718,6 +1743,10 @@ impl Lock {
                 if let Err(e) = self.hacker_tick(display_on) {
                     eprintln!("nirulock: hacker: {e}");
                 }
+            } else if self.cfg.layout == config::Layout::Haxxrain {
+                if let Err(e) = self.haxxrain_tick(display_on) {
+                    eprintln!("nirulock: haxxrain: {e}");
+                }
             } else if self.cfg.layout.keeps_still() {
                 if let Err(e) = self.vintage_tick(display_on) {
                     eprintln!("nirulock: {}: {e}", self.cfg.layout.as_str());
@@ -1733,6 +1762,7 @@ impl Lock {
                     | config::Layout::Jussi
                     | config::Layout::Bbs
                     | config::Layout::Hacker
+                    | config::Layout::Haxxrain
                     | config::Layout::Hifi
                     | config::Layout::Board
                     | config::Layout::Noir
@@ -1933,6 +1963,9 @@ impl Lock {
             self.stop_music("display off");
         }
         self.vintage_display(on);
+        if self.cfg.layout == config::Layout::Haxxrain {
+            self.haxxrain_display(on);
+        }
         self.trace(if on { "display on" } else { "display off" });
     }
 
@@ -1977,6 +2010,9 @@ impl Lock {
             ms = ms.min(next.as_millis() as u64);
         }
         if let Some(next) = self.hacker_timeout(display_on) {
+            ms = ms.min(next.as_millis() as u64);
+        }
+        if let Some(next) = self.haxxrain_timeout(display_on) {
             ms = ms.min(next.as_millis() as u64);
         }
         // A few milliseconds late is better than waking just before a boundary.

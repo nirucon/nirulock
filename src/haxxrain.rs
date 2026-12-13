@@ -1,0 +1,266 @@
+//! The `haxxrain` layout ("NIRUX haxxrain"): binary rain behind the chrome
+//! NIRUX logo, the prompt under the logo in the NIRUX retro font. The scene
+//! is NIRUKIT's (`nirukit::retro::haxxrain`, shared with NIRUSCREENSAVER);
+//! this file feeds it the lock's state and puts what changed on screen.
+//!
+//! Silent: no pause music, no sounds. 15 frames a second while the display
+//! is on, only the cells that changed; nothing with the display off. With
+//! reduced motion (or the battery saver) the rain stands still and only
+//! the prompt and the clock change. The decoded band spells the host name
+//! in plain letters only with `show_hostname = true`.
+
+use crate::{display::Area, Lock, Result};
+use nirukit::retro::{haxxrain, paint};
+use std::time::{Duration, Instant};
+use x11rb::protocol::xproto::ConnectionExt as _;
+
+const FRAME: Duration = Duration::from_nanos((1e9 / haxxrain::FPS as f64) as u64);
+
+/// The layout's state between frames.
+#[derive(Default)]
+pub struct State {
+    /// Per monitor: its top left and the scene.
+    screens: Vec<((i32, i32), haxxrain::Scene)>,
+    /// The monitors and colours the scenes were made for.
+    key: Option<(Vec<Area>, Area, u64)>,
+    start: Option<Instant>,
+    next: Option<Instant>,
+    seed: u32,
+    /// `NIRU_SCENE_TRACE=1`: one line a frame on standard error.
+    trace: Option<bool>,
+}
+
+fn colours_key(pal: &nirukit::retro::palette::Palette, warning: u32) -> u64 {
+    [
+        pal.background,
+        pal.foreground,
+        pal.muted,
+        pal.border,
+        pal.focus,
+        warning,
+    ]
+    .iter()
+    .fold(0xcbf2_9ce4_8422_2325u64, |h, v| {
+        (h ^ u64::from(*v)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+impl Lock {
+    /// A scene for every monitor; the prompt's monitor gets the prompt.
+    /// True when they were made again.
+    fn haxxrain_layout(&mut self) -> bool {
+        let area = self.prompt_area;
+        let screens = if self.outputs.is_empty() {
+            vec![area]
+        } else {
+            self.outputs.clone()
+        };
+        let key = (
+            screens.clone(),
+            area,
+            colours_key(&self.cfg.palette, self.cfg.warning),
+        );
+        if self.haxxrain.key.as_ref() == Some(&key) {
+            return false;
+        }
+        if self.haxxrain.seed == 0 {
+            self.haxxrain.seed = (self.rng as u32) | 1;
+        }
+        let colours = haxxrain::Colours::new(&self.cfg.palette, self.cfg.warning);
+        let reduced = self.cfg.reduced_motion;
+        let seed = self.haxxrain.seed;
+        let font = &self.renderer;
+        self.haxxrain.screens = screens
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let role = if *s == area {
+                    haxxrain::Role::Prompt
+                } else {
+                    haxxrain::Role::Logo
+                };
+                let scene = haxxrain::Scene::new(
+                    i32::from(s.width),
+                    i32::from(s.height),
+                    role,
+                    colours.clone(),
+                    Some(font),
+                    seed.wrapping_add(i as u32 * 0x9e37),
+                    reduced,
+                );
+                ((i32::from(s.x), i32::from(s.y)), scene)
+            })
+            .collect();
+        self.haxxrain.key = Some(key);
+        true
+    }
+
+    /// The prompt as the scene shows it.
+    fn haxxrain_prompt(&self) -> haxxrain::Prompt {
+        use haxxrain::Tone;
+        let mut status = Vec::new();
+        match (self.state, self.pam_message.as_ref()) {
+            (crate::State::Wrong, Some(message)) => status.push((message.clone(), Tone::Warning)),
+            (crate::State::Wrong, None) => status.push((self.message.clone(), Tone::Warning)),
+            (crate::State::Prompt, Some(message)) => status.push((message.clone(), Tone::Muted)),
+            _ => {}
+        }
+        if self.failed > 0 {
+            status.push((crate::failed_text(self.failed), Tone::Muted));
+        }
+        if self.caps {
+            status.push(("Caps Lock is on".into(), Tone::Accent));
+        }
+        let chars = self.input.chars().count().min(crate::ENTRY_MAX_STARS);
+        let checking = self.state == crate::State::Checking;
+        haxxrain::Prompt {
+            date: chrono::Local::now().format("%a %d %b %Y").to_string(),
+            label: if checking { "CHECKING..." } else { "PASSWORD" }.into(),
+            entry: crate::echo(self.cfg.prompt_echo, chars, self.pulse),
+            keyboard: self
+                .keyboard
+                .indicator()
+                .filter(|_| !checking)
+                .map(str::to_string),
+            wrong: self.state == crate::State::Wrong,
+            status,
+        }
+    }
+
+    /// Bring the scenes up to now and put what changed (everything with
+    /// `full`) on the backing pixmap. Returns the screen rectangles.
+    fn haxxrain_paint(&mut self, full: bool) -> Result<Vec<paint::Rect>> {
+        let now = Instant::now();
+        let start = *self.haxxrain.start.get_or_insert(now);
+        let t = now.saturating_duration_since(start).as_secs_f32();
+        let time = chrono::Local::now().format("%H:%M").to_string();
+        let host = crate::core::hostname();
+        let prompt = self.haxxrain_prompt();
+        let facts = haxxrain::Facts {
+            time: &time,
+            host: &host,
+            show_host: self.cfg.show_hostname,
+            prompt: Some(&prompt),
+        };
+        let trace = *self
+            .haxxrain
+            .trace
+            .get_or_insert_with(|| std::env::var_os("NIRU_SCENE_TRACE").is_some_and(|v| v == "1"));
+        let mut drawn = Vec::new();
+        let mut moving = false;
+        for ((x, y), scene) in &mut self.haxxrain.screens {
+            if full {
+                scene.redraw_all();
+            }
+            let rects = scene.update(t, &facts);
+            moving |= scene.moving();
+            drawn.extend(paint::put(&self.surface, *x, *y, scene.picture(), &rects)?);
+        }
+        if trace {
+            let area: i64 = drawn.iter().map(|r| i64::from(r.2) * i64::from(r.3)).sum();
+            eprintln!(
+                "scene {t:.6} haxxrain {} {area} {:.3}",
+                drawn.len(),
+                now.elapsed().as_secs_f64() * 1e3
+            );
+        }
+        // The next frame on an even clock; with reduced motion the next
+        // minute (the clock), or the cursor's blink while typing is shown
+        // still.
+        self.haxxrain.next = Some(if moving {
+            let due = self.haxxrain.next.unwrap_or(now);
+            due.max(now.checked_sub(FRAME).unwrap_or(now)) + FRAME
+        } else {
+            use chrono::Timelike;
+            let local = chrono::Local::now();
+            let into =
+                f64::from(local.second()) + f64::from(local.nanosecond() % 1_000_000_000) / 1e9;
+            now + Duration::from_secs_f64((60.0 - into).max(0.05))
+        });
+        Ok(drawn)
+    }
+
+    /// The whole screen, from `draw`; nothing while the display is off.
+    pub(crate) fn haxxrain_draw(&mut self) -> Result<()> {
+        let on = self
+            .power
+            .as_ref()
+            .is_none_or(nirukit::retro::cava::DisplayPower::on);
+        if !on {
+            return Ok(());
+        }
+        let made = self.haxxrain_layout();
+        if made {
+            self.surface.clear(self.cfg.palette.background)?;
+        }
+        self.haxxrain_paint(made)?;
+        self.surface.present()
+    }
+
+    pub(crate) fn haxxrain_tick(&mut self, display_on: bool) -> Result<()> {
+        if !display_on {
+            return Ok(());
+        }
+        if self.haxxrain.key.is_none() {
+            return self.haxxrain_draw();
+        }
+        if self.haxxrain.next.is_none_or(|due| Instant::now() < due) {
+            return Ok(());
+        }
+        for (x, y, w, h) in self.haxxrain_paint(false)? {
+            let s = &self.surface;
+            s.c.copy_area(
+                s.back,
+                s.win,
+                s.gc,
+                paint::clamp16(x),
+                paint::clamp16(y),
+                paint::clamp16(x),
+                paint::clamp16(y),
+                w.clamp(0, i32::from(u16::MAX)) as u16,
+                h.clamp(0, i32::from(u16::MAX)) as u16,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn haxxrain_timeout(&self, display_on: bool) -> Option<Duration> {
+        if !display_on || self.cfg.layout != crate::config::Layout::Haxxrain {
+            return None;
+        }
+        self.haxxrain
+            .next
+            .map(|due| due.saturating_duration_since(Instant::now()))
+    }
+
+    /// The display went off or on: nothing is drawn while it is off, and
+    /// everything when it comes back.
+    pub(crate) fn haxxrain_display(&mut self, on: bool) {
+        if on {
+            // Made again and drawn whole at the next tick.
+            self.haxxrain.key = None;
+            self.haxxrain.next = Some(Instant::now());
+        } else {
+            self.haxxrain.next = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn frames_come_at_fifteen_a_second() {
+        assert!(FRAME >= Duration::from_millis(50) && FRAME <= Duration::from_millis(70));
+    }
+
+    #[test]
+    fn the_colours_key_follows_the_theme() {
+        let a = nirukit::retro::palette::Palette::default();
+        let mut b = a.clone();
+        b.focus = 0x88c0d0;
+        assert_ne!(colours_key(&a, 1), colours_key(&b, 1));
+        assert_ne!(colours_key(&a, 1), colours_key(&a, 2));
+    }
+}

@@ -3,6 +3,29 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.44.0 (2026-12-13)
+
+NIRUX haxxrain, a new lock look. Built on NIRUKIT 0.12.0.
+
+- **`layout = "haxxrain"`.** Binary rain behind the chrome NIRUX logo: the
+  bits are the real ASCII of NIRUX, A MINIMAL X11 DESKTOP, the time and the
+  host name, in the suite's monospace, coloured with the theme's accent
+  (head nearly white, tail fading to a dark ground). Columns vary in speed,
+  length and brightness. Now and then a band resolves into one of the texts
+  in the NIRUX retro font, glides slowly sideways and dissolves back. The
+  chrome logo (NIRUKIT's copy of NIRULOGIN's) forms out of the rain and
+  glints every twenty seconds; the tagline, clock, date, password field and
+  status lines stand under it in the retro font, the rain dimmed behind
+  them. The scene is NIRUKIT's `retro::haxxrain`, shared with
+  NIRUSCREENSAVER 0.27.0.
+- **Silent.** No pause music, no typing click, no lock, unlock or failure
+  sound with this layout.
+- **Light.** 15 frames a second, only the changed cells; nothing with the
+  display off; still with reduced motion or the battery saver. The host name
+  shows in plain letters only with `show_hostname = true`.
+- `tests/resource-check.sh` checks its CPU budget, that it plays nothing and
+  that it keeps still with reduced motion.
+
 ## 0.43.0 (2026-12-12)
 
 Nirufont is the lock screen's font, with the old fonts as fallback. Built on

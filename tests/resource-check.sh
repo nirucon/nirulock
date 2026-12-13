@@ -374,3 +374,33 @@ for layout in hifi board noir; do
 done
 rm -f "$TEST/config/niruwm/appearance.toml"
 printf 'PASS: hifi and board rest at no cost, noir runs within budget, all keep still with reduced motion\n'
+
+# NIRUX haxxrain: the rain runs at 15 fps within a small budget (only the
+# cells that change are drawn), plays nothing, and keeps still with
+# reduced motion.
+kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+printf 'layout = "haxxrain"\n' > "$TEST/config/niruui/lock.toml"
+PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-haxxrain.log" 2>&1 & LOCK=$!
+sleep 3
+kill -0 "$LOCK" || { cat "$TEST/lock-haxxrain.log"; exit 1; }
+run_cpu=$(cpu "$(screen)" 6)
+run_frames=$(frames)
+printf 'haxxrain: nirulock %s%% CPU, %s distinct frames of 5\n' "$run_cpu" "$run_frames"
+[ "$run_frames" -ge 4 ] || fail "the haxxrain rain did not run"
+awk -v c="$run_cpu" 'BEGIN { exit !(c <= 8.0) }' || fail "haxxrain CPU above 8%"
+if pgrep -P "$(screen)" >/dev/null 2>&1; then fail "haxxrain started a player"; fi
+kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+mkdir -p "$TEST/config/niruwm"
+printf 'schema = 1\n[motion]\nreduced = true\n' > "$TEST/config/niruwm/appearance.toml"
+away_from_minute
+PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-haxxrain.log" 2>&1 & LOCK=$!
+sleep 3
+kill -0 "$LOCK" || { cat "$TEST/lock-haxxrain.log"; exit 1; }
+still_cpu=$(cpu "$(screen)" 6)
+still_frames=$(frames)
+printf 'haxxrain reduced: nirulock %s%% CPU, %s distinct frames of 5\n' "$still_cpu" "$still_frames"
+[ "$still_frames" -eq 1 ] || fail "the haxxrain layout moved with reduced motion"
+awk -v c="$still_cpu" 'BEGIN { exit !(c <= 0.3) }' || fail "haxxrain CPU above 0.3% with reduced motion"
+rm -f "$TEST/config/niruwm/appearance.toml"
+kill -0 "$LOCK" || fail "the lock exited"
+printf 'PASS: haxxrain runs within budget, silent, and keeps still with reduced motion\n'

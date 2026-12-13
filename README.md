@@ -37,7 +37,7 @@ before it shows an own desktop whose lock could not be confirmed.
   (`[SE] password:`) when more than one layout is configured.
 - Real XKB input via libxkbcommon (dead keys, AltGr, keypad, compose), loaded
   at run time with a built-in fallback.
-- Sixteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `cava`, `minimal`, `terminal`, `runic` and `corner`.
+- Seventeen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `cava`, `minimal`, `terminal`, `runic` and `corner`.
 - `visual = "auto"`: CAVA spectrum only while music plays, otherwise rotating
   quotes; CAVA and audio monitoring stop completely with the display off.
 - Password-length hiding with `prompt_echo = "pulse"`.
@@ -149,6 +149,7 @@ Choose one with `layout`:
 | `hifi` | A 1970s hi-fi rack: two VU meters whose needles follow the left and right channel (from NIRUAUVI) with real meter ballistics and peak lamps, and a cassette deck whose reels turn while music plays; still in silence; the prompt on black below |
 | `board` | A split-flap departure board: the date and clock, AWAY SINCE, NOW PLAYING, NEXT (your next meeting from NIRUBAR's calendars) and a quote, the letters falling in a short cascade when a row changes; only times and generic words by default (`[board]`); the prompt below |
 | `noir` | A 1940s film noir room in black and white: rain runs down the window, the blinds throw their stripes on the wall, now and then a passing car's lights sweep across, and a quote is typed out on the wall; film grain and a soft vignette; silent unless `[noir] rain_sound = true`; the prompt below |
+| `haxxrain` | NIRUX haxxrain: binary rain whose bits are real ASCII (NIRUX, A MINIMAL X11 DESKTOP, the time, the host name) in the theme's accent behind the chrome NIRUX logo; now and then a band of the rain resolves into plain text that glides by; the password field, clock and date under the logo in the retro font; no sound at all |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
 | `minimal` | Centred clock, lock state, away time and prompt |
 | `terminal` | Left-aligned monospace screen with a `~$ lock` line |
@@ -601,6 +602,41 @@ only what moves (the glass, the text being typed, the passing light). In
 Xvfb at 1920x1080 that was about 7 to 18 % of one core. `[motion] reduced`
 and the battery saver show one still frame with the whole quote.
 
+### The haxxrain layout
+
+![The haxxrain layout](docs/screenshots/haxxrain.png)
+
+`layout = "haxxrain"` ("NIRUX haxxrain") is a digital rain made NIRUX's
+own. Every column rains bits, 0 and 1 in the suite's monospace (Nirufont
+Mono when installed), and the bits are real ASCII: each drop spells one of
+"NIRUX", "A MINIMAL X11 DESKTOP", the time (HH:MM) and the host name from
+the top down, eight bits a character, the next drop the next text. Columns
+differ in speed, length and brightness (dim ones read as further back). A
+drop's head is nearly white and its tail fades through the theme's accent
+to a dark ground: a green theme rains green, Nord ice blue, Niru Noir the
+NIRUX amber.
+
+Now and then one band of the rain locks: the rain there dims, the bits
+resolve into one of the four texts in the NIRUX 8x8 retro font, it glides
+slowly sideways for about nine seconds and dissolves back into bits. One
+text at a time. The host name is spelled out in plain letters only with
+`show_hostname = true` (the rain's bits always carry it).
+
+In the middle stands the chrome NIRUX logo of NIRULOGIN's `chrome` look
+(NIRUKIT's `chrome` module): it forms out of the rain when the screen
+locks, and a glint sweeps across it every twenty seconds. Under it, in the
+same retro font, the tagline, the clock, the date, the password field with
+the keyboard layout and a block cursor, and the status lines (a wrong
+password, PAM's message, the failed attempts, Caps Lock); the rain is
+dimmed behind them. The other monitors show the rain and the logo.
+
+The layout makes no sound at all: no pause music, no typing click and no
+lock, unlock or failure sound. It draws 15 frames a second while the
+display is on, and only the cells whose bit, shade or overlay changed;
+nothing with the display off. `[motion] reduced` and the battery saver show
+a still rain; only the prompt and the clock change. The same scene is
+NIRUSCREENSAVER's `haxxrain` scene.
+
 ### Music or quotes
 
 `visual` decides what the `cava` and `ascii-cava` layouts show where the
@@ -675,7 +711,7 @@ Settings live in `~/.config/niruui/lock.toml` (XDG respected); see
 [config.example.toml](config.example.toml).
 
 ```toml
-layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, cava, minimal, terminal, runic, corner
+layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, cava, minimal, terminal, runic, corner
 visualizer = true
 visual = "auto"            # auto, music, cava, quotes, none
 quotes = ["*"]             # collections by name; * and ? patterns

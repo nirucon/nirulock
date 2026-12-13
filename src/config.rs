@@ -38,6 +38,8 @@ pub enum Layout {
     Board,
     /// A 1940s film noir room: rain on the window, a typed quote.
     Noir,
+    /// NIRUX haxxrain: binary rain behind the chrome NIRUX logo.
+    Haxxrain,
 }
 
 impl Layout {
@@ -66,7 +68,7 @@ impl Layout {
     /// The layouts drawn by NIRUKIT's scenes that keep themselves still
     /// (rather than becoming `minimal`) on the battery saver.
     pub fn keeps_still(self) -> bool {
-        matches!(self, Self::Hifi | Self::Board | Self::Noir)
+        matches!(self, Self::Hifi | Self::Board | Self::Noir | Self::Haxxrain)
     }
 
     /// The layouts that animate and so follow the display power.
@@ -84,6 +86,7 @@ impl Layout {
                 | Self::Hifi
                 | Self::Board
                 | Self::Noir
+                | Self::Haxxrain
         )
     }
 
@@ -105,6 +108,7 @@ impl Layout {
             "hifi" => Some(Self::Hifi),
             "board" => Some(Self::Board),
             "noir" => Some(Self::Noir),
+            "haxxrain" => Some(Self::Haxxrain),
             _ => None,
         }
     }
@@ -127,6 +131,7 @@ impl Layout {
             Self::Hifi => "hifi",
             Self::Board => "board",
             Self::Noir => "noir",
+            Self::Haxxrain => "haxxrain",
         }
     }
 }
@@ -300,7 +305,7 @@ const PALETTE_KEYS: &[&str] = &[
     "warning",
 ];
 
-const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, cava, minimal, terminal, runic or corner";
+const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, cava, minimal, terminal, runic or corner";
 
 /// A number, written with or without a decimal point.
 fn number(x: &toml::Value) -> Option<f64> {
@@ -1010,6 +1015,10 @@ mod tests {
         assert!(Layout::Hacker.animates() && Layout::Hacker.has_panel());
         assert!(!Layout::Hacker.is_ascii());
         assert!(Layout::parse("noir-ish").is_none());
+        assert_eq!(Layout::parse(" HaxxRain "), Some(Layout::Haxxrain));
+        assert_eq!(Layout::Haxxrain.as_str(), "haxxrain");
+        assert!(Layout::Haxxrain.animates() && !Layout::Haxxrain.has_panel());
+        assert!(Layout::Haxxrain.keeps_still() && !Layout::Haxxrain.is_ascii());
         // The default stays NIRUX ascii; demo is chosen in lock.toml.
         let c = |text: &str| Config::from_value(&text.parse().unwrap());
         assert_eq!(c("").unwrap().layout, Layout::AsciiCava);

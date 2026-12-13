@@ -4,7 +4,7 @@
 # font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 font_size = 22.0
 
-# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | cava | minimal | terminal | runic | corner
+# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | haxxrain | cava | minimal | terminal | runic | corner
 # ascii-cava (the default, "NIRUX ascii"): the NIRUX banner typed out slowly
 # on every screen like an old terminal, "A MINIMAL X11 DESKTOP" and a blinking
 # cursor under it, in the theme's accent colour; the CAVA spectrum, as wide as
@@ -47,6 +47,10 @@ font_size = 22.0
 # noir: a 1940s film noir room in black and white: rain on the window, the
 # blinds' stripes, a passing car's lights, a quote typed on the wall; silent
 # unless [noir] rain_sound = true.
+# haxxrain: NIRUX haxxrain, binary rain (real ASCII bits of NIRUX, the
+# tagline, the time and the host name) in the theme's accent behind the
+# chrome NIRUX logo, a band of plain text gliding by now and then, the
+# prompt under the logo; no sound at all.
 # cava: a large clock above the spectrum or a quote.
 layout = "ascii-cava"
 visualizer = true

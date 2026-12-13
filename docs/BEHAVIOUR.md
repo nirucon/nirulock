@@ -425,6 +425,31 @@ these three layouts rather than switching to `minimal`) draws still scenes.
   reason rules (`enabled` does not matter). Without it the layout plays
   nothing, and never a SID tune.
 
+## The haxxrain layout (`layout = "haxxrain"`)
+
+The scene is drawn by NIRUKIT (`nirukit::retro::haxxrain`, shared with
+NIRUSCREENSAVER's `haxxrain` scene); `src/haxxrain.rs` makes one scene per
+monitor (the prompt's monitor with `Role::Prompt`, the others with
+`Role::Logo`) and feeds it the prompt: the date, the label (PASSWORD, or
+CHECKING... during a check), the echo as `prompt_echo` says, the keyboard
+layout when there are several, the failure (PAM's message or "wrong
+password"), the failed attempts and Caps Lock.
+
+- Cells: the rain is a grid of cells about 1/54 of the monitor's height.
+  Each frame computes every cell's key (bit, shade, column depth, dim) and
+  draws only the cells whose key changed or whose overlay (the logo, the
+  band, the prompt) changed; the changed cells go out as merged rectangles.
+- Frames: 15 a second on an even clock while the display is on. With the
+  display off nothing is drawn; when it comes back the scenes are made again
+  and drawn whole.
+- Reduced motion and the battery saver: the rain is still, no band, no
+  glint; the next paint is due at the next minute (the clock), and keys
+  repaint the prompt.
+- Sound: none. No pause music starts, and the lock, unlock, auth-fail and
+  typing sounds are not requested.
+- Privacy: the decoded band shows the host name only with
+  `show_hostname = true`.
+
 ## The bbs layout (`layout = "bbs"`)
 
 The screen is 80 columns by 30 rows of 8x16 character cells (a 640x480
