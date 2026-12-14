@@ -6,8 +6,14 @@
 //! Silent: no pause music, no sounds. 15 frames a second while the display
 //! is on, only the cells that changed; nothing with the display off. With
 //! reduced motion (or the battery saver) the rain stands still and only
-//! the prompt and the clock change. The decoded band spells the host name
-//! in plain letters only with `show_hostname = true`.
+//! the prompt and the clock change.
+//!
+//! The rain and the decoded band spell "NIRUX", "A MINIMAL X11 DESKTOP"
+//! and the time away ("AFK 17 MIN"), counted from the last input before
+//! the lock: NIRUIDLE's `NIRU_LAST_INPUT` for the idle lock, else the X
+//! server's idle time when the lock started (a manual lock: the lock key).
+//! The clock stands in the prompt only. The host name is never shown here:
+//! `show_hostname` is accepted and ignored by this layout.
 
 use crate::{display::Area, Lock, Result};
 use nirukit::retro::{haxxrain, paint};
@@ -24,6 +30,8 @@ pub struct State {
     /// The monitors and colours the scenes were made for.
     key: Option<(Vec<Area>, Area, u64)>,
     start: Option<Instant>,
+    /// The last input before the lock, Unix seconds (read once).
+    last_input: Option<u64>,
     next: Option<Instant>,
     seed: u32,
     /// `NIRU_SCENE_TRACE=1`: one line a frame on standard error.
@@ -134,12 +142,30 @@ impl Lock {
         let start = *self.haxxrain.start.get_or_insert(now);
         let t = now.saturating_duration_since(start).as_secs_f32();
         let time = chrono::Local::now().format("%H:%M").to_string();
-        let host = crate::core::hostname();
+        let since = match self.haxxrain.last_input {
+            Some(since) => since,
+            None => {
+                use x11rb::{
+                    connection::Connection as _, protocol::screensaver::ConnectionExt as _,
+                };
+                let root = self.surface.c.setup().roots[self.surface.screen_num].root;
+                let x_idle = self
+                    .surface
+                    .c
+                    .screensaver_query_info(root)
+                    .ok()
+                    .and_then(|c| c.reply().ok())
+                    .map(|i| u64::from(i.ms_since_user_input) / 1000);
+                let since = haxxrain::last_input_unix(x_idle);
+                self.haxxrain.last_input = Some(since);
+                since
+            }
+        };
+        let afk = haxxrain::afk_text(haxxrain::now_unix().saturating_sub(since));
         let prompt = self.haxxrain_prompt();
         let facts = haxxrain::Facts {
             time: &time,
-            host: &host,
-            show_host: self.cfg.show_hostname,
+            afk: &afk,
             prompt: Some(&prompt),
         };
         let trace = *self

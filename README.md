@@ -149,7 +149,7 @@ Choose one with `layout`:
 | `hifi` | A 1970s hi-fi rack: two VU meters whose needles follow the left and right channel (from NIRUAUVI) with real meter ballistics and peak lamps, and a cassette deck whose reels turn while music plays; still in silence; the prompt on black below |
 | `board` | A split-flap departure board: the date and clock, AWAY SINCE, NOW PLAYING, NEXT (your next meeting from NIRUBAR's calendars) and a quote, the letters falling in a short cascade when a row changes; only times and generic words by default (`[board]`); the prompt below |
 | `noir` | A 1940s film noir room in black and white: rain runs down the window, the blinds throw their stripes on the wall, now and then a passing car's lights sweep across, and a quote is typed out on the wall; film grain and a soft vignette; silent unless `[noir] rain_sound = true`; the prompt below |
-| `haxxrain` | NIRUX haxxrain: binary rain whose bits are real ASCII (NIRUX, A MINIMAL X11 DESKTOP, the time, the host name) in the theme's accent behind the chrome NIRUX logo; now and then a band of the rain resolves into plain text that glides by; the password field, clock and date under the logo in the retro font; no sound at all |
+| `haxxrain` | NIRUX haxxrain: binary rain whose bits are real ASCII (NIRUX, A MINIMAL X11 DESKTOP, the time away such as AFK 17 MIN) in the theme's accent behind the chrome NIRUX logo; now and then a band of the rain resolves into plain text that glides by; the password field, clock and date under the logo in the retro font; no sound at all |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
 | `minimal` | Centred clock, lock state, away time and prompt |
 | `terminal` | Left-aligned monospace screen with a `~$ lock` line |
@@ -157,7 +157,8 @@ Choose one with `layout`:
 | `corner` | Clock top-left, away time at the bottom, prompt centred |
 
 The hostname is not shown unless you set `show_hostname = true`; it then
-appears under the clock (`hostname:~$ lock` in `terminal`).
+appears under the clock (`hostname:~$ lock` in `terminal`). The `haxxrain`
+layout never shows it and ignores the key.
 
 ### Fonts and icons
 
@@ -609,18 +610,26 @@ and the battery saver show one still frame with the whole quote.
 `layout = "haxxrain"` ("NIRUX haxxrain") is a digital rain made NIRUX's
 own. Every column rains bits, 0 and 1 in the suite's monospace (Nirufont
 Mono when installed), and the bits are real ASCII: each drop spells one of
-"NIRUX", "A MINIMAL X11 DESKTOP", the time (HH:MM) and the host name from
-the top down, eight bits a character, the next drop the next text. Columns
+"NIRUX", "A MINIMAL X11 DESKTOP" and the time away from the keyboard
+("AFK 17 MIN", from one hour "AFK 1 H 05 MIN") from the top down, eight bits a character, the next drop the next text. Columns
 differ in speed, length and brightness (dim ones read as further back). A
 drop's head is nearly white and its tail fades through the theme's accent
 to a dark ground: a green theme rains green, Nord ice blue, Niru Noir the
 NIRUX amber.
 
 Now and then one band of the rain locks: the rain there dims, the bits
-resolve into one of the four texts in the NIRUX 8x8 retro font, it glides
+resolve into one of the three texts in the NIRUX 8x8 retro font, it glides
 slowly sideways for about nine seconds and dissolves back into bits. One
-text at a time. The host name is spelled out in plain letters only with
-`show_hostname = true` (the rain's bits always carry it).
+text at a time. The clock is not one of the texts, since the prompt shows
+it. The host name is never shown: `show_hostname` is accepted and ignored
+by this layout.
+
+The time away counts from the last real input before the lock, not from
+when the lock started: after the idle chain it reads at least the
+screensaver's time plus the time to the lock (NIRUIDLE hands the moment of
+the last input over in `NIRU_LAST_INPUT`); after a manual lock it starts at
+0 from the lock key. The wall clock counts, so a laptop's sleep is time
+away too.
 
 In the middle stands the chrome NIRUX logo of NIRULOGIN's `chrome` look
 (NIRUKIT's `chrome` module): it forms out of the rain when the screen

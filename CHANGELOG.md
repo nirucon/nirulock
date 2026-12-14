@@ -3,6 +3,21 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.45.0 (2026-12-14)
+
+haxxrain texts. Built on NIRUKIT 0.13.0.
+
+- **The rain and the decoded band spell NIRUX, A MINIMAL X11 DESKTOP and
+  the time away** ("AFK 17 MIN", from one hour "AFK 1 H 05 MIN"). The clock
+  is no longer one of the texts, since the prompt shows it.
+- **The host name is gone from haxxrain**, from the bits and the bands.
+  `show_hostname` is still accepted (other layouts use it) and ignored by
+  `haxxrain`.
+- **The time away counts from the last real input before the lock**:
+  `NIRU_LAST_INPUT` (Unix seconds) from NIRUIDLE for the idle lock, else the
+  X server's idle time when the lock started (a manual lock: the lock key).
+  The wall clock counts, so a laptop's sleep is time away too.
+
 ## 0.44.0 (2026-12-13)
 
 NIRUX haxxrain, a new lock look. Built on NIRUKIT 0.12.0.

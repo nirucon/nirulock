@@ -447,8 +447,11 @@ password"), the failed attempts and Caps Lock.
   repaint the prompt.
 - Sound: none. No pause music starts, and the lock, unlock, auth-fail and
   typing sounds are not requested.
-- Privacy: the decoded band shows the host name only with
-  `show_hostname = true`.
+- Texts: NIRUX, A MINIMAL X11 DESKTOP and the time away (AFK 17 MIN,
+  AFK 1 H 05 MIN), counted from the last input before the lock
+  (`NIRU_LAST_INPUT` from NIRUIDLE, else the X idle time when the lock
+  started). The clock is in the prompt only.
+- Privacy: the host name is never shown; `show_hostname` is ignored here.
 
 ## The bbs layout (`layout = "bbs"`)
 

@@ -48,7 +48,7 @@ font_size = 22.0
 # blinds' stripes, a passing car's lights, a quote typed on the wall; silent
 # unless [noir] rain_sound = true.
 # haxxrain: NIRUX haxxrain, binary rain (real ASCII bits of NIRUX, the
-# tagline, the time and the host name) in the theme's accent behind the
+# tagline and the time away, AFK 17 MIN) in the theme's accent behind the
 # chrome NIRUX logo, a band of plain text gliding by now and then, the
 # prompt under the logo; no sound at all.
 # cava: a large clock above the spectrum or a quote.
