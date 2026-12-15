@@ -333,7 +333,7 @@ impl Lock {
         // The music thread scans the folder and looks for sidplayfp itself;
         // nothing here waits for it. Only the lock reasons in
         // `pause_music.on` (by default a manual lock) start it at all.
-        let music = if cfg.layout == config::Layout::Haxxrain {
+        let music = if cfg.layout.is_haxxrain() {
             // NIRUX haxxrain is silent: no pause music, no sound at all.
             None
         } else if cfg.layout == config::Layout::Noir {
@@ -761,7 +761,7 @@ impl Lock {
             self.spectrum_rect = None;
             return self.hacker_draw();
         }
-        if self.cfg.layout == config::Layout::Haxxrain {
+        if self.cfg.layout.is_haxxrain() {
             // The rain draws the prompt under its logo itself.
             self.spectrum_rect = None;
             return self.haxxrain_draw();
@@ -1165,7 +1165,10 @@ impl Lock {
                 }
             }
             // Drawn by `bbs_draw` before any of this.
-            config::Layout::Bbs | config::Layout::Hacker | config::Layout::Haxxrain => {}
+            config::Layout::Bbs
+            | config::Layout::Hacker
+            | config::Layout::Haxxrain
+            | config::Layout::HaxxrainCalm => {}
             config::Layout::Demo
             | config::Layout::Attract
             | config::Layout::Satie
@@ -1331,6 +1334,7 @@ impl Lock {
                 | config::Layout::Bbs
                 | config::Layout::Hacker
                 | config::Layout::Haxxrain
+                | config::Layout::HaxxrainCalm
                 | config::Layout::Hifi
                 | config::Layout::Board
                 | config::Layout::Noir => (None, ascii_info.unwrap_or(mid - line * 3)),
@@ -1535,7 +1539,7 @@ impl Lock {
     /// for another thread and never delays the key or PAM.
     /// The layouts that make no sound at all: NIRUX haxxrain.
     fn silent(&self) -> bool {
-        self.cfg.layout == config::Layout::Haxxrain
+        self.cfg.layout.is_haxxrain()
     }
 
     fn typed(&mut self, keycode: u8, time: u32, before: usize) {
@@ -1743,7 +1747,7 @@ impl Lock {
                 if let Err(e) = self.hacker_tick(display_on) {
                     eprintln!("nirulock: hacker: {e}");
                 }
-            } else if self.cfg.layout == config::Layout::Haxxrain {
+            } else if self.cfg.layout.is_haxxrain() {
                 if let Err(e) = self.haxxrain_tick(display_on) {
                     eprintln!("nirulock: haxxrain: {e}");
                 }
@@ -1763,6 +1767,7 @@ impl Lock {
                     | config::Layout::Bbs
                     | config::Layout::Hacker
                     | config::Layout::Haxxrain
+                    | config::Layout::HaxxrainCalm
                     | config::Layout::Hifi
                     | config::Layout::Board
                     | config::Layout::Noir
@@ -1788,7 +1793,8 @@ impl Lock {
                 .as_ref()
                 .and_then(visual::Visual::next_frame)
                 .filter(|_| !demo)
-                .or_else(|| self.vintage_due(display_on));
+                .or_else(|| self.vintage_due(display_on))
+                .or_else(|| self.haxxrain_due(display_on));
             let idle = Duration::from_millis(self.idle_timeout().max(0) as u64);
             let timeout = match panel_frame {
                 // Rounded up to the microsecond: waking just before the
@@ -1963,7 +1969,7 @@ impl Lock {
             self.stop_music("display off");
         }
         self.vintage_display(on);
-        if self.cfg.layout == config::Layout::Haxxrain {
+        if self.cfg.layout.is_haxxrain() {
             self.haxxrain_display(on);
         }
         self.trace(if on { "display on" } else { "display off" });

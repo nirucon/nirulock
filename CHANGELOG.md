@@ -3,6 +3,32 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.46.0 (2026-12-15)
+
+haxxrain smooth on a laptop's power saver, and `haxxrain-calm`. Built on
+NIRUKIT 0.14.0.
+
+- **haxxrain keeps its even 15 frames a second on a slow CPU** (a laptop
+  on battery in its power saver), the same picture, the same frame rate.
+  Each frame is now drawn one frame ahead, for its own deadline, and goes
+  to the X server through shared memory (MIT-SHM) instead of the X socket;
+  at the deadline the lock wakes to the microsecond and only copies it to
+  the screen. Deadlines stay absolute, so one late frame does not shift
+  the rest. A remote display or a server without MIT-SHM gets the same
+  pixels the old way (`NIRU_NO_SHM=1` forces that).
+  Measured against 0.45.0 in a private Xvfb at 1920x1200 with the CPU held
+  to a quarter of one core (3 x 20 s): frame interval standard deviation
+  14.5 to 5.8 ms, frames later than 83 ms 84 to 0, CPU 15.0 to 9.6 %.
+  Unthrottled: 3.2 to 1.6 ms, CPU 6.8 to 5.1 %, wakeups 43 to 16 a second.
+  The frames are pixel for pixel those of 0.45.0 (1366x768, 1920x1200 and
+  3840x2160, prompt states, AFK and clock changes, two themes).
+- **`layout = "haxxrain-calm"`**: haxxrain without the bands of text
+  gliding by. The rain, the chrome logo and the prompt with the tagline,
+  clock and date under it, as in haxxrain; the other monitors show the
+  clock under the logo. Silent, 15 frames a second, the theme's colours.
+- The lock's security is unchanged: the same grabs, authentication and
+  fail-closed handling; drawing errors never end a lock.
+
 ## 0.45.0 (2026-12-14)
 
 haxxrain texts. Built on NIRUKIT 0.13.0.

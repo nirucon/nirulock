@@ -404,3 +404,23 @@ awk -v c="$still_cpu" 'BEGIN { exit !(c <= 0.3) }' || fail "haxxrain CPU above 0
 rm -f "$TEST/config/niruwm/appearance.toml"
 kill -0 "$LOCK" || fail "the lock exited"
 printf 'PASS: haxxrain runs within budget, silent, and keeps still with reduced motion\n'
+
+# haxxrain-calm: the same rain without the bands, within the same budget,
+# silent; and the fallback without MIT-SHM draws the same way.
+kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+printf 'layout = "haxxrain-calm"\n' > "$TEST/config/niruui/lock.toml"
+for noshm in "" 1; do
+  if [ -n "$noshm" ]; then export NIRU_NO_SHM=1; else unset NIRU_NO_SHM; fi
+  PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-calm.log" 2>&1 & LOCK=$!
+  sleep 3
+  kill -0 "$LOCK" || { cat "$TEST/lock-calm.log"; exit 1; }
+  calm_cpu=$(cpu "$(screen)" 6)
+  calm_frames=$(frames)
+  printf 'haxxrain-calm%s: nirulock %s%% CPU, %s distinct frames of 5\n' "${noshm:+ (no MIT-SHM)}" "$calm_cpu" "$calm_frames"
+  [ "$calm_frames" -ge 4 ] || fail "the haxxrain-calm rain did not run"
+  awk -v c="$calm_cpu" 'BEGIN { exit !(c <= 8.0) }' || fail "haxxrain-calm CPU above 8%"
+  if pgrep -P "$(screen)" >/dev/null 2>&1; then fail "haxxrain-calm started a player"; fi
+  kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+done
+unset NIRU_NO_SHM
+printf 'PASS: haxxrain-calm runs within budget and silent, with and without MIT-SHM\n'

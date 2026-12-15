@@ -425,7 +425,7 @@ these three layouts rather than switching to `minimal`) draws still scenes.
   reason rules (`enabled` does not matter). Without it the layout plays
   nothing, and never a SID tune.
 
-## The haxxrain layout (`layout = "haxxrain"`)
+## The haxxrain layouts (`layout = "haxxrain"`, `"haxxrain-calm"`)
 
 The scene is drawn by NIRUKIT (`nirukit::retro::haxxrain`, shared with
 NIRUSCREENSAVER's `haxxrain` scene); `src/haxxrain.rs` makes one scene per
@@ -439,9 +439,23 @@ password"), the failed attempts and Caps Lock.
   Each frame computes every cell's key (bit, shade, column depth, dim) and
   draws only the cells whose key changed or whose overlay (the logo, the
   band, the prompt) changed; the changed cells go out as merged rectangles.
-- Frames: 15 a second on an even clock while the display is on. With the
-  display off nothing is drawn; when it comes back the scenes are made again
-  and drawn whole.
+- Frames: 15 a second on an even clock (absolute deadlines: a late frame
+  does not shift the next ones) while the display is on. Each frame is
+  drawn one frame ahead (with MIT-SHM), for its own deadline, onto the backing pixmap; at
+  the deadline the loop wakes (to the microsecond) and only copies it to
+  the window, then draws the next one. A key, an expose or a failure
+  repaints at once (the scene's clock never goes back, so a frame drawn
+  ahead is shown a little early then). With the display off nothing is
+  drawn; when it comes back the scenes are made again and drawn whole.
+- Upload: the changed cells go to the backing pixmap through MIT-SHM
+  (`nirukit::retro::paint::Upload`): two segments the size of the monitor
+  take turns, private 0600, removed as soon as the server has attached
+  them read-only; a segment is written again only after the server has
+  confirmed reading it (asked at the start of the previous frame, so the
+  answer is there and nothing waits). Without MIT-SHM (a remote display, a
+  server without it, a refused attach, `NIRU_NO_SHM` set) the same
+  rectangles go out with PutImage and each frame is drawn at its deadline
+  as before 0.46: the same pixels either way.
 - Reduced motion and the battery saver: the rain is still, no band, no
   glint; the next paint is due at the next minute (the clock), and keys
   repaint the prompt.
@@ -452,6 +466,11 @@ password"), the failed attempts and Caps Lock.
   (`NIRU_LAST_INPUT` from NIRUIDLE, else the X idle time when the lock
   started). The clock is in the prompt only.
 - Privacy: the host name is never shown; `show_hostname` is ignored here.
+- `haxxrain-calm`: `Scene::new_calm`. No decoded bands. On the `Role::Logo`
+  monitors the clock (HH:MM) stands under the logo in the retro font,
+  centred on its letters, and forms and dissolves with it; the logo and
+  the clock are placed as one block. The prompt's monitor is as in
+  `haxxrain` (its clock is in the prompt). Everything else is the same.
 
 ## The bbs layout (`layout = "bbs"`)
 

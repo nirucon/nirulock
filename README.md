@@ -37,7 +37,7 @@ before it shows an own desktop whose lock could not be confirmed.
   (`[SE] password:`) when more than one layout is configured.
 - Real XKB input via libxkbcommon (dead keys, AltGr, keypad, compose), loaded
   at run time with a built-in fallback.
-- Seventeen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `cava`, `minimal`, `terminal`, `runic` and `corner`.
+- Eighteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `haxxrain-calm` (the same without the bands of text), `cava`, `minimal`, `terminal`, `runic` and `corner`.
 - `visual = "auto"`: CAVA spectrum only while music plays, otherwise rotating
   quotes; CAVA and audio monitoring stop completely with the display off.
 - Password-length hiding with `prompt_echo = "pulse"`.
@@ -150,6 +150,7 @@ Choose one with `layout`:
 | `board` | A split-flap departure board: the date and clock, AWAY SINCE, NOW PLAYING, NEXT (your next meeting from NIRUBAR's calendars) and a quote, the letters falling in a short cascade when a row changes; only times and generic words by default (`[board]`); the prompt below |
 | `noir` | A 1940s film noir room in black and white: rain runs down the window, the blinds throw their stripes on the wall, now and then a passing car's lights sweep across, and a quote is typed out on the wall; film grain and a soft vignette; silent unless `[noir] rain_sound = true`; the prompt below |
 | `haxxrain` | NIRUX haxxrain: binary rain whose bits are real ASCII (NIRUX, A MINIMAL X11 DESKTOP, the time away such as AFK 17 MIN) in the theme's accent behind the chrome NIRUX logo; now and then a band of the rain resolves into plain text that glides by; the password field, clock and date under the logo in the retro font; no sound at all |
+| `haxxrain-calm` | NIRUX haxxrain calm: `haxxrain` without the bands of text gliding by; the rain, the logo, and the clock, date and password field under it; the other monitors show the clock under the logo; no sound at all |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
 | `minimal` | Centred clock, lock state, away time and prompt |
 | `terminal` | Left-aligned monospace screen with a `~$ lock` line |
@@ -158,7 +159,7 @@ Choose one with `layout`:
 
 The hostname is not shown unless you set `show_hostname = true`; it then
 appears under the clock (`hostname:~$ lock` in `terminal`). The `haxxrain`
-layout never shows it and ignores the key.
+layouts never show it and ignore the key.
 
 ### Fonts and icons
 
@@ -646,6 +647,20 @@ nothing with the display off. `[motion] reduced` and the battery saver show
 a still rain; only the prompt and the clock change. The same scene is
 NIRUSCREENSAVER's `haxxrain` scene.
 
+Each frame is drawn one frame ahead, for its own deadline, and sent to the
+X server through MIT-SHM (shared memory) when the server has it; at the
+deadline only the copy to the screen is left. So the rain keeps its even
+15 frames a second on a slow CPU too, a laptop on battery in its power
+saver for one, without dropping frames or drawing less. A remote display
+or a server without MIT-SHM gets the same pixels over the X socket.
+
+`layout = "haxxrain-calm"` ("NIRUX haxxrain calm") is the same rain and
+logo without the bands of text: nothing glides by. The prompt's monitor
+shows the tagline, the clock, the date and the password field under the
+logo as in `haxxrain`; the other monitors show the clock under the logo,
+forming and dissolving with it. Silent, 15 frames a second, the same
+theme colours.
+
 ### Music or quotes
 
 `visual` decides what the `cava` and `ascii-cava` layouts show where the
@@ -720,7 +735,7 @@ Settings live in `~/.config/niruui/lock.toml` (XDG respected); see
 [config.example.toml](config.example.toml).
 
 ```toml
-layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, cava, minimal, terminal, runic, corner
+layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, haxxrain-calm, cava, minimal, terminal, runic, corner
 visualizer = true
 visual = "auto"            # auto, music, cava, quotes, none
 quotes = ["*"]             # collections by name; * and ? patterns

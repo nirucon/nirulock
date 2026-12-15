@@ -40,9 +40,16 @@ pub enum Layout {
     Noir,
     /// NIRUX haxxrain: binary rain behind the chrome NIRUX logo.
     Haxxrain,
+    /// NIRUX haxxrain calm: haxxrain without the decoded bands.
+    HaxxrainCalm,
 }
 
 impl Layout {
+    /// The NIRUX haxxrain layouts (`haxxrain` and `haxxrain-calm`).
+    pub fn is_haxxrain(self) -> bool {
+        matches!(self, Self::Haxxrain | Self::HaxxrainCalm)
+    }
+
     /// The layouts that draw the NIRUX banner.
     pub fn is_ascii(self) -> bool {
         matches!(self, Self::Ascii | Self::AsciiCava)
@@ -68,7 +75,10 @@ impl Layout {
     /// The layouts drawn by NIRUKIT's scenes that keep themselves still
     /// (rather than becoming `minimal`) on the battery saver.
     pub fn keeps_still(self) -> bool {
-        matches!(self, Self::Hifi | Self::Board | Self::Noir | Self::Haxxrain)
+        matches!(
+            self,
+            Self::Hifi | Self::Board | Self::Noir | Self::Haxxrain | Self::HaxxrainCalm
+        )
     }
 
     /// The layouts that animate and so follow the display power.
@@ -87,6 +97,7 @@ impl Layout {
                 | Self::Board
                 | Self::Noir
                 | Self::Haxxrain
+                | Self::HaxxrainCalm
         )
     }
 
@@ -109,6 +120,7 @@ impl Layout {
             "board" => Some(Self::Board),
             "noir" => Some(Self::Noir),
             "haxxrain" => Some(Self::Haxxrain),
+            "haxxrain-calm" => Some(Self::HaxxrainCalm),
             _ => None,
         }
     }
@@ -132,6 +144,7 @@ impl Layout {
             Self::Board => "board",
             Self::Noir => "noir",
             Self::Haxxrain => "haxxrain",
+            Self::HaxxrainCalm => "haxxrain-calm",
         }
     }
 }
@@ -305,7 +318,7 @@ const PALETTE_KEYS: &[&str] = &[
     "warning",
 ];
 
-const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, cava, minimal, terminal, runic or corner";
+const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, haxxrain-calm, cava, minimal, terminal, runic or corner";
 
 /// A number, written with or without a decimal point.
 fn number(x: &toml::Value) -> Option<f64> {
@@ -1019,6 +1032,11 @@ mod tests {
         assert_eq!(Layout::Haxxrain.as_str(), "haxxrain");
         assert!(Layout::Haxxrain.animates() && !Layout::Haxxrain.has_panel());
         assert!(Layout::Haxxrain.keeps_still() && !Layout::Haxxrain.is_ascii());
+        assert_eq!(Layout::parse("haxxrain-calm"), Some(Layout::HaxxrainCalm));
+        assert_eq!(Layout::HaxxrainCalm.as_str(), "haxxrain-calm");
+        assert!(Layout::HaxxrainCalm.animates() && !Layout::HaxxrainCalm.has_panel());
+        assert!(Layout::HaxxrainCalm.keeps_still() && Layout::HaxxrainCalm.is_haxxrain());
+        assert!(Layout::Haxxrain.is_haxxrain() && !Layout::Noir.is_haxxrain());
         // The default stays NIRUX ascii; demo is chosen in lock.toml.
         let c = |text: &str| Config::from_value(&text.parse().unwrap());
         assert_eq!(c("").unwrap().layout, Layout::AsciiCava);

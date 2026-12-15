@@ -4,7 +4,7 @@
 # font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 font_size = 22.0
 
-# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | haxxrain | cava | minimal | terminal | runic | corner
+# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | haxxrain | haxxrain-calm | cava | minimal | terminal | runic | corner
 # ascii-cava (the default, "NIRUX ascii"): the NIRUX banner typed out slowly
 # on every screen like an old terminal, "A MINIMAL X11 DESKTOP" and a blinking
 # cursor under it, in the theme's accent colour; the CAVA spectrum, as wide as
@@ -51,6 +51,9 @@ font_size = 22.0
 # tagline and the time away, AFK 17 MIN) in the theme's accent behind the
 # chrome NIRUX logo, a band of plain text gliding by now and then, the
 # prompt under the logo; no sound at all.
+# haxxrain-calm: haxxrain without the bands of text: the rain, the logo and
+# the prompt with the clock; the other monitors show the clock under the
+# logo; no sound at all.
 # cava: a large clock above the spectrum or a quote.
 layout = "ascii-cava"
 visualizer = true
