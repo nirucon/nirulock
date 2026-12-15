@@ -3,6 +3,18 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.47.0 (2026-12-15)
+
+### Changed
+
+- The hifi, board and noir layouts send their changed rectangles through
+  MIT-SHM (NIRUKIT's `paint::Upload`), so no image bytes go through the X
+  socket. noir at 1920x1200: upload about 4 ms to 1 ms a frame; with the CPU
+  held to a quarter of a core, late frames 325 to 80 per minute and sd 26
+  to 12 ms; unthrottled CPU 21 to 15 %, wakeups 93 to 47 a second. Without
+  MIT-SHM (or with `NIRU_NO_SHM=1`) the old PutImage path, the same pixels.
+  Security unchanged.
+
 ## 0.46.0 (2026-12-15)
 
 haxxrain smooth on a laptop's power saver, and `haxxrain-calm`. Built on
