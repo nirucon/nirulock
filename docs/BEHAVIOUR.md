@@ -366,7 +366,12 @@ monitor too small for a scale of 0.18 shows the prompt alone.
 Frames: the board and the rack draw at 60 fps only while something moves,
 the film at 24 fps; frames sit on an even clock (each due one interval
 after the last, never in a burst after a delay) and the loop waits for the
-next one to the microsecond. At rest no frame is due and the loop sleeps
+next one to the microsecond. The changed rectangles reach the backing
+pixmap through MIT-SHM (`nirukit::retro::paint::Upload`, one per monitor,
+two segments the picture's size taking turns), so no image bytes go
+through the X socket; without MIT-SHM (a remote display, a server without
+it, `NIRU_NO_SHM`) they go out with PutImage as before 0.47, the same
+pixels. At rest no frame is due and the loop sleeps
 until a minute changes, an X event, or a helper's wake-up (the audio
 detector, NIRUAUVI's first sound after silence, the quote loader, the
 calendar look-up, the media follower). With the display off no frame is

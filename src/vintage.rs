@@ -64,6 +64,10 @@ impl Scene {
 pub struct State {
     /// Per monitor: top left and the scene.
     screens: Vec<((i32, i32), Scene)>,
+    /// Per monitor: the scene's upload (MIT-SHM where the server has it;
+    /// PutImage as before otherwise). Kept when the scenes are made
+    /// again: a segment of the same size is used again.
+    uploads: Vec<paint::Upload>,
     /// The colours and scales the scenes were drawn for.
     key: Option<(u64, Vec<u32>)>,
     started: bool,
@@ -563,7 +567,14 @@ impl Lock {
         busy |= wrong || was_wrong;
         let computed = now.elapsed();
         let mut drawn = Vec::new();
-        for (((x, y), scene), rects) in self.vintage.screens.iter().zip(changes) {
+        let st = &mut self.vintage;
+        st.uploads.resize_with(st.screens.len(), paint::Upload::new);
+        for upload in &mut st.uploads {
+            upload.begin(&self.surface.c)?;
+        }
+        for ((((x, y), scene), rects), upload) in
+            st.screens.iter().zip(changes).zip(&mut st.uploads)
+        {
             let Some(img) = scene.picture() else {
                 continue;
             };
@@ -572,7 +583,7 @@ impl Lock {
             } else {
                 rects
             };
-            drawn.extend(paint::put(&self.surface, *x, *y, img, &rects)?);
+            drawn.extend(upload.put(&self.surface, *x, *y, img, &rects)?);
         }
         if self.vintage.trace {
             eprintln!(
