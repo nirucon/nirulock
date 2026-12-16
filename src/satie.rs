@@ -284,6 +284,12 @@ impl Lock {
         let now = Instant::now();
         let start = *self.satie.start.get_or_insert(now);
         let t = now.saturating_duration_since(start).as_secs_f32();
+        // `[satie] reload = false`: loaded once, the picture then stays.
+        let t = if self.cfg.variants.satie_reload {
+            t
+        } else {
+            t.min(RELOAD - 1.0)
+        };
         let dt = self.satie.last.map_or(0.0, |last| {
             now.saturating_duration_since(last).as_secs_f32()
         });

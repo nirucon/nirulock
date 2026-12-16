@@ -62,6 +62,10 @@ jobs:
       # still locks with the defaults for those keys.
       - name: Bad config values are reported and never fail open
         run: sh tests/config-check.sh target/release/nirulock :184
+      # --preview: an ordinary window without grabs, closed by Escape or a
+      # click; a real lock beside it still takes both grabs.
+      - name: The preview never locks
+        run: sh tests/preview.sh target/release/nirulock :193
       - name: CAVA stops repainting in silence
         run: sh tests/resource-check.sh target/release/nirulock
       # [pause_music] only for the configured lock reasons (manual by

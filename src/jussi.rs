@@ -1349,6 +1349,12 @@ impl Lock {
         let now = Instant::now();
         let start = *self.jussi.start.get_or_insert(now);
         let t = now.saturating_duration_since(start).as_secs_f32();
+        // `[jussi] retune = false`: tuned once, the radio then rests.
+        let t = if self.cfg.variants.jussi_retune {
+            t
+        } else {
+            t.min(RELOAD - 1.0)
+        };
         let dt = self.jussi.last.map_or(0.0, |last| {
             now.saturating_duration_since(last).as_secs_f32()
         });

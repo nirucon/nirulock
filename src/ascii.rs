@@ -498,7 +498,7 @@ impl Lock {
             if let Some((gr, gc)) = glow {
                 draw_hash(self, &screen, gr, gc, pal.foreground, pal.background)?;
             }
-            if screen.row >= SCANLINE_MIN_ROW {
+            if screen.row >= SCANLINE_MIN_ROW && self.cfg.variants.ascii_scanlines {
                 let (x, y, w, h) = screen.banner_rect();
                 scanlines(self, x, y, w, h, pal.background)?;
             }
@@ -555,7 +555,7 @@ impl Lock {
                     let (row, col) = order[r.hashes - 1];
                     draw_hash(self, &screen, row, col, pal.foreground, pal.background)?;
                 }
-                if screen.row >= SCANLINE_MIN_ROW {
+                if screen.row >= SCANLINE_MIN_ROW && self.cfg.variants.ascii_scanlines {
                     let (x, _, w, _) = screen.banner_rect();
                     for &row in &rows {
                         let y = screen.top + screen.row * row as i32;
@@ -659,7 +659,7 @@ fn draw_hash(lock: &mut Lock, s: &Screen, row: usize, col: usize, fg: u32, bg: u
             bg,
         )?;
     }
-    if s.row >= SCANLINE_MIN_ROW {
+    if s.row >= SCANLINE_MIN_ROW && lock.cfg.variants.ascii_scanlines {
         scanlines(lock, x, top, w, s.row, bg)?;
     }
     Ok(())

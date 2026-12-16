@@ -102,9 +102,17 @@ authentication stack (templates for Debian, Arch and Void are in `pam/`).
 nirulock                      # lock now (--lock is accepted and does the same)
 nirulock --reason manual      # lock now, saying why (see below)
 nirulock --config             # print the effective settings; exit 1 on a bad value
+nirulock --preview [--config-file PATH]  # show the layout in a normal window
 nirulock --version
 nirulock --help
 ```
+
+`--preview` shows the lock screen's layout in an ordinary window, with the
+settings in `PATH` (a complete lock.toml, as NIRUSETTINGS writes for its
+Preview button) or the usual lock.toml. It never locks: no keyboard or
+pointer grab, no password check, no sound or pause music, no lock marker.
+Typing shows the echo and Enter the wrong-password look; Escape, a click or
+closing the window ends it (exit 0). A bad value exits 2 and is named.
 
 `--reason` (or the `NIRULOCK_REASON` environment variable; the argument
 wins) tells the lock why it was started: `manual`, `idle`, `suspend`,

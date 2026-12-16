@@ -1701,14 +1701,17 @@ impl Lock {
                 .map_or(0, |d| d.as_nanos() as u64);
             st.seed = mix(nanos ^ u64::from(std::process::id())) | 1;
         }
+        // `[hacker] boot = false`: the panes open at once, as when a key
+        // skips the boot.
+        let no_boot = reduced || !self.cfg.variants.hacker_boot;
         if st.console.is_none()
-            && (reduced
+            && (no_boot
                 || !self.input.is_empty()
                 || self.state != crate::State::Prompt
                 || now.saturating_duration_since(start).as_secs_f32() >= BOOT_END)
         {
             st.console = Some(
-                if reduced || now.saturating_duration_since(start).as_secs_f32() < BOOT_END {
+                if no_boot || now.saturating_duration_since(start).as_secs_f32() < BOOT_END {
                     now - Duration::from_secs_f32(REVEAL_END)
                 } else {
                     start + Duration::from_secs_f32(BOOT_END)
@@ -1832,7 +1835,7 @@ impl Lock {
         let palette = Palette::new(accent, pal.foreground, pal.muted, self.cfg.warning);
         let colours: [u32; 16] = palette.0;
         let dark = scanline_palette(&palette);
-        let dim = (!reduced).then_some(&dark);
+        let dim = (!reduced && self.cfg.variants.hacker_scanlines).then_some(&dark);
         let s = &self.surface;
         let big_endian = s.c.setup().image_byte_order == ImageOrder::MSB_FIRST;
         for &(x0, y0, x1, y1) in &rects {

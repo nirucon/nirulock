@@ -105,6 +105,12 @@ prompt_echo = "count"
 # screen in a shared place does not name the machine.
 show_hostname = false
 
+# The time away ("afk 12 min") under the password entry in the layouts with a
+# prompt block (cava, minimal, terminal, runic, corner, ascii, ascii-cava, demo,
+# attract, satie, jussi, hifi, board, noir). On by default; false leaves the
+# row empty. afkclock has its own switch in [afkclock].
+show_afk = true
+
 # On battery (NIRUWM's frugal mode) the lock looks as it does on the charger.
 # true shows a still scene on battery instead: an animated layout becomes
 # minimal, without the spectrum or quotes, and with reduced motion.
@@ -178,6 +184,35 @@ rain_sound = false
 style = "vfd"
 # The time away under the clock, AFK HH:MM. false hides it.
 afk = true
+
+# Switches of single layouts. Each is on by default, which is the layout's
+# look as it always was.
+[ascii]
+# ascii and ascii-cava: dark scanlines through a large banner.
+scanlines = true
+
+[hacker]
+# Every second screen line a little darker at 2x scale and more.
+scanlines = true
+# The console boots ([ OK ] lines, handshake, progress bars) before its
+# panes open; false opens them at once.
+boot = true
+
+[bbs]
+# The modem dials and the board comes in at line speed; false shows the
+# board at once.
+dial = true
+# Every 5 minutes the line drops (NO CARRIER) and the board is called again
+# with a new message of the day; false stays connected.
+redial = true
+
+[jussi]
+# Every 5 minutes the radio tunes in again; false tunes once.
+retune = true
+
+[satie]
+# Every 5 minutes the picture loads again from tape; false loads once.
+reload = true
 
 [palette]
 background = "000000"

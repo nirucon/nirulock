@@ -265,6 +265,11 @@ struct Lock {
     /// The `pulse` echo's lit cell and its random state.
     pulse: usize,
     rng: u64,
+    /// `nirulock --preview`: an ordinary window that shows the layout and
+    /// never locks anything. Set only by [`Lock::preview`].
+    preview: bool,
+    /// The preview was closed (Escape, a click, the window manager).
+    quit: bool,
 }
 
 impl Drop for Lock {
@@ -280,13 +285,33 @@ impl Drop for Lock {
 
 impl Lock {
     fn new(reason: reason::Reason) -> Result<Self> {
+        Self::make(reason, None)
+    }
+
+    /// `nirulock --preview`: the layout of `cfg` in an ordinary window. No
+    /// grab, no PAM, no lock marker or WM notice, no sound, no pause music,
+    /// no display power: it locks nothing and unlocks nothing.
+    fn preview(cfg: config::Config) -> Result<Self> {
+        Self::make(reason::Reason::Unspecified, Some(cfg))
+    }
+
+    /// A real lock (`preview` is `None`) or the preview of a given config.
+    fn make(reason: reason::Reason, preview: Option<config::Config>) -> Result<Self> {
+        let is_preview = preview.is_some();
         // Resolve the account before anything is grabbed or shown: a lock
         // that cannot name its owner must not start at all.
         let user = pam::current_user().map_err(|e| format!("refusing to lock: {e}"))?;
-        let mut cfg = config::Config::load()?;
+        let mut cfg = match preview {
+            Some(cfg) => cfg.for_preview(),
+            None => config::Config::load()?,
+        };
         nirukit::retro::cava::set_source(cfg.spectrum_source);
         nirukit::retro::cava::set_smoothing(cfg.spectrum_smoothing);
-        let surface = core::Surface::new("NIRULOCK")?;
+        let surface = if is_preview {
+            core::Surface::window("NIRULOCK preview", "nirulock-preview", 1280, 800)?
+        } else {
+            core::Surface::new("NIRULOCK")?
+        };
         // HiDPI: NIRU_UI_SCALE, ui_scale or Xft.dpi, as every NIRUKIT app.
         cfg = cfg.scaled(nirukit::look::detect_scale(&surface.c, surface.screen_num));
         let atoms = nirux_ipc::Atoms::new(&surface.c)?;
@@ -334,7 +359,10 @@ impl Lock {
         // The music thread scans the folder and looks for sidplayfp itself;
         // nothing here waits for it. Only the lock reasons in
         // `pause_music.on` (by default a manual lock) start it at all.
-        let music = if cfg.layout.is_haxxrain() {
+        let music = if is_preview {
+            // The preview is silent.
+            None
+        } else if cfg.layout.is_haxxrain() {
             // NIRUX haxxrain is silent: no pause music, no sound at all.
             None
         } else if cfg.layout == config::Layout::Noir {
@@ -365,7 +393,7 @@ impl Lock {
             .then(|| audio::Audio::start("nirulock", None));
         // The ascii layouts follow it too: the cursor does not blink for a
         // display that is off.
-        let power = (visual.is_some() || music.is_some() || cfg.layout.animates())
+        let power = (!is_preview && (visual.is_some() || music.is_some() || cfg.layout.animates()))
             .then(|| cava::DisplayPower::new(&surface.c));
         let info_size = (cfg.font_size * 0.8).max(8.0);
         let info_renderer = renderer.at_size(info_size);
@@ -466,7 +494,17 @@ impl Lock {
             failed: 0,
             pulse: 0,
             rng: seed(),
+            preview: is_preview,
+            quit: false,
         };
+        if lock.preview {
+            // Nothing of the lock below: no WM notice, no grabs, no
+            // stacking, no readiness marker, no chime. The window is the
+            // only output.
+            lock.preview_area();
+            lock.draw()?;
+            return Ok(lock);
+        }
         lock.trace("starting");
         lock.trace(&format!("reason: {}", lock.reason));
         if lock.cfg.pause_music.enabled && !lock.cfg.pause_music.plays_for(lock.reason) {
@@ -579,6 +617,9 @@ impl Lock {
     /// key press started by the window manager never inherited, so failures
     /// left no trace at all. Lines are small and the file is trimmed.
     fn trace(&self, message: &str) {
+        if self.preview {
+            return;
+        }
         let dir = std::env::var("XDG_STATE_HOME")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|_| {
@@ -739,6 +780,54 @@ impl Lock {
         Ok(resized)
     }
 
+    /// The preview's only output: its window.
+    fn preview_area(&mut self) {
+        self.prompt_output = None;
+        self.outputs = Vec::new();
+        self.prompt_area = display::Area {
+            x: 0,
+            y: 0,
+            width: self.surface.width,
+            height: self.surface.height,
+        };
+    }
+
+    /// A key in the preview: the echo follows the typing, Enter shows the
+    /// wrong-password look (nothing is checked), Escape closes the window.
+    fn preview_key(&mut self, e: KeyPressEvent) -> Result<bool> {
+        self.caps = e.state.contains(KeyButMask::LOCK);
+        match self.keyboard.key(&e) {
+            keyboard::Key::Submit => {
+                secret::clear(&mut self.input);
+                self.state = State::Wrong;
+                self.message = "wrong password".to_string();
+                self.pam_message = None;
+                self.wrong_until = Some(Instant::now() + WRONG_FEEDBACK);
+            }
+            keyboard::Key::Erase => {
+                secret::erase_last(&mut self.input);
+                self.move_pulse();
+            }
+            keyboard::Key::Clear => {
+                self.quit = true;
+                return Ok(true);
+            }
+            keyboard::Key::Text(text) => {
+                secret::push(&mut self.input, text.as_str());
+                self.move_pulse();
+            }
+            keyboard::Key::Nothing => {}
+        }
+        if self.cfg.layout == config::Layout::Bbs {
+            self.bbs.key(Instant::now());
+        }
+        if self.cfg.layout == config::Layout::Hacker {
+            self.hacker.key(Instant::now());
+        }
+        self.draw()?;
+        Ok(true)
+    }
+
     fn update_prompt_area(&mut self) {
         let root = self.surface.c.setup().roots[self.surface.screen_num].root;
         let fallback = display::Area {
@@ -788,6 +877,12 @@ impl Lock {
         };
         let clock = core::clock_text(Local::now());
         let away = self.started.elapsed().as_secs();
+        // `show_afk = false` leaves the time away's row empty.
+        let away_line = if self.cfg.show_afk {
+            core::away_text(away)
+        } else {
+            String::new()
+        };
         // The entry stays usable during checking and failure feedback; the
         // reason for a failure is shown on its own line below.
         let (label, colour) = match self.state {
@@ -930,7 +1025,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     mid + line * 2,
-                    &core::away_text(away),
+                    &away_line,
                     pal.border.max(pal.focus),
                 )?;
                 entry(&mut self.renderer, &mut self.surface, mid + line * 4)?;
@@ -954,7 +1049,7 @@ impl Lock {
                 for (index, text, fg) in [
                     (0, first.as_str(), pal.muted),
                     (2, clock.as_str(), pal.foreground),
-                    (3, core::away_text(away).as_str(), pal.border.max(pal.focus)),
+                    (3, away_line.as_str(), pal.border.max(pal.focus)),
                     (5, "[ locked ]", pal.focus),
                     (7, password.as_str(), colour),
                 ] {
@@ -1039,7 +1134,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     mid + line * 2,
-                    &core::away_text(away),
+                    &away_line,
                     pal.border.max(pal.focus),
                 )?;
                 entry(&mut self.renderer, &mut self.surface, mid + line * 4)?;
@@ -1081,7 +1176,7 @@ impl Lock {
                     pal.muted,
                     pal.background,
                 )?;
-                let away_text = core::away_text(away);
+                let away_text = away_line.clone();
                 let away_right = self
                     .renderer
                     .ink(&away_text)
@@ -1137,7 +1232,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     spots.away,
-                    &core::away_text(away),
+                    &away_line,
                     pal.border.max(pal.focus),
                 )?;
                 let mut row = spots.rows;
@@ -1222,7 +1317,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     spots.away,
-                    &core::away_text(away),
+                    &away_line,
                     pal.border.max(pal.focus),
                 )?;
                 let mut row = spots.rows;
@@ -1292,7 +1387,7 @@ impl Lock {
                     &mut self.renderer,
                     &mut self.surface,
                     y(l.away),
-                    &core::away_text(away),
+                    &away_line,
                     pal.border.max(pal.focus),
                 )?;
                 for ((text, fg), baseline) in extras.iter().zip(l.status.iter()) {
@@ -1554,6 +1649,9 @@ impl Lock {
     }
 
     fn handle_key(&mut self, e: KeyPressEvent) -> Result<bool> {
+        if self.preview {
+            return self.preview_key(e);
+        }
         self.caps = e.state.contains(KeyButMask::LOCK);
         // Never log keycodes, modifiers, characters or password lengths.
         // The server does not start the X11 idle clock for keys it delivered
@@ -1647,6 +1745,25 @@ impl Lock {
                         }
                     }
                     Ok(Some(Event::Expose(_))) => repaint = true,
+                    // The preview closes on a click or the window manager's
+                    // close; it follows its window's size.
+                    Ok(Some(Event::ButtonPress(_)))
+                    | Ok(Some(Event::ClientMessage(_)))
+                    | Ok(Some(Event::DestroyNotify(_)))
+                        if self.preview =>
+                    {
+                        self.quit = true
+                    }
+                    Ok(Some(Event::ConfigureNotify(e))) if self.preview => {
+                        if e.window == self.surface.win
+                            && self.surface.follow_size(e.width, e.height)?
+                        {
+                            self.preview_area();
+                            self.haxxrain_display(true);
+                            repaint = true;
+                        }
+                    }
+                    Ok(Some(_)) if self.preview => {}
                     Ok(Some(Event::MapNotify(_)))
                     | Ok(Some(Event::CirculateNotify(_)))
                     | Ok(Some(Event::ConfigureNotify(_)))
@@ -1664,7 +1781,10 @@ impl Lock {
                     Err(e) => eprintln!("nirulock: {e}"),
                 }
             }
-            if repair_display {
+            if self.quit {
+                return Ok(());
+            }
+            if repair_display && !self.preview {
                 // Other clients configure their windows all the time (a
                 // session on othala did so four times a second); only a
                 // changed size or prompt output needs a full repaint.
@@ -2100,7 +2220,14 @@ fn prompt_line(hostname: &str, word: &str) -> String {
 }
 
 const USAGE: &str =
-    "Usage: nirulock [--lock] [--reason REASON] | --check-password | --version | --config | --help
+    "Usage: nirulock [--lock] [--reason REASON] | --preview [--config-file PATH] | --check-password | --version | --config | --help
+
+  --preview        show the lock screen's layout in an ordinary window, with
+                   the settings in PATH (a complete lock.toml) or the usual
+                   lock.toml. It locks nothing: no grab, no password check,
+                   no sound. Typing shows the echo, Enter the wrong-password
+                   look; Escape, a click or closing the window ends it.
+                   Exit 2 when the settings have a bad value.
 
   --check-password read one line from standard input and check it as this
                    account's password with PAM (the nirulock service), as
@@ -2120,6 +2247,8 @@ enum Command {
     Config,
     Help,
     CheckPassword,
+    /// `--preview`, with the `--config-file` path if one was given.
+    Preview(Option<String>),
     /// Lock, with the `--reason` argument if one was given.
     Lock(Option<String>),
 }
@@ -2132,6 +2261,17 @@ fn parse_args(args: &[String]) -> std::result::Result<Command, String> {
         Some("--config") if args.len() == 1 => return Ok(Command::Config),
         Some("--help" | "-h") if args.len() == 1 => return Ok(Command::Help),
         Some("--check-password") if args.len() == 1 => return Ok(Command::CheckPassword),
+        Some("--preview") => {
+            return match &args[1..] {
+                [] => Ok(Command::Preview(None)),
+                [flag, path] if flag == "--config-file" => Ok(Command::Preview(Some(path.clone()))),
+                [one] => match one.strip_prefix("--config-file=") {
+                    Some(path) if !path.is_empty() => Ok(Command::Preview(Some(path.to_string()))),
+                    _ => Err(format!("--preview: unknown argument {one:?}")),
+                },
+                _ => Err("--preview takes only --config-file PATH".into()),
+            }
+        }
         _ => {}
     }
     let mut reason = None;
@@ -2168,6 +2308,7 @@ fn main() {
         Command::Version => println!("NIRULOCK {}", env!("CARGO_PKG_VERSION")),
         Command::Help => println!("{USAGE}"),
         Command::CheckPassword => std::process::exit(check_password()),
+        Command::Preview(path) => std::process::exit(preview_here(path.as_deref())),
         Command::Config => {
             // Exits 1 when a key has a value that cannot be used: a lock
             // started with this file would use that key's default.
@@ -2404,6 +2545,38 @@ fn supervise(reason: reason::Reason) -> i32 {
     }
 }
 
+/// `--preview`: the layout in an ordinary window. Never a lock: it is not
+/// supervised, takes no grab and checks no password.
+fn preview_here(path: Option<&str>) -> i32 {
+    let (cfg, report) = match path {
+        Some(path) => config::Config::load_checked_from(std::path::Path::new(path), false),
+        None => config::Config::load_checked(),
+    };
+    if !report.problems.is_empty() {
+        let shown = path.map_or_else(
+            || config::config_file().display().to_string(),
+            str::to_string,
+        );
+        for problem in &report.problems {
+            eprintln!("nirulock: {shown}: {problem}");
+        }
+        return 2;
+    }
+    match Lock::preview(cfg) {
+        Ok(mut lock) => match lock.run() {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("nirulock: preview: {e}");
+                1
+            }
+        },
+        Err(e) => {
+            eprintln!("nirulock: preview: {e}");
+            1
+        }
+    }
+}
+
 /// The lock in this process (the supervised child, or the fallback).
 fn lock_here(reason: reason::Reason) -> i32 {
     match Lock::new(reason) {
@@ -2488,6 +2661,27 @@ mod tests {
         );
         assert!(parse_args(&args(&["--check-password", "--lock"])).is_err());
         assert!(parse_args(&args(&["--unlock"])).is_err());
+    }
+
+    #[test]
+    fn the_preview_is_its_own_command_and_never_a_lock() {
+        assert_eq!(
+            parse_args(&args(&["--preview"])),
+            Ok(Command::Preview(None))
+        );
+        assert_eq!(
+            parse_args(&args(&["--preview", "--config-file", "/tmp/x.toml"])),
+            Ok(Command::Preview(Some("/tmp/x.toml".into())))
+        );
+        assert_eq!(
+            parse_args(&args(&["--preview", "--config-file=/tmp/y.toml"])),
+            Ok(Command::Preview(Some("/tmp/y.toml".into())))
+        );
+        assert!(parse_args(&args(&["--preview", "--config-file"])).is_err());
+        assert!(parse_args(&args(&["--preview", "--lock"])).is_err());
+        assert!(parse_args(&args(&["--preview", "--reason", "idle"])).is_err());
+        // Only as the first argument: a lock's arguments never contain it.
+        assert!(parse_args(&args(&["--lock", "--preview"])).is_err());
     }
 
     #[test]
