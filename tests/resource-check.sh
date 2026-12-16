@@ -462,3 +462,26 @@ printf 'afkclock reduced: nirulock %s%% CPU, %s distinct frames of 5\n' "$still_
 awk -v c="$still_cpu" 'BEGIN { exit !(c <= 0.3) }' || fail "afkclock CPU above 0.3% with reduced motion"
 rm -f "$TEST/config/niruwm/appearance.toml"
 printf 'PASS: afkclock costs next to nothing, silent, with and without MIT-SHM, still with reduced motion\n'
+
+# ready: the start screen changes twice a second (the time, the cursor),
+# so the picture changes within a second; the CPU stays under 1 %, nothing
+# plays. With and without the CRT, with and without MIT-SHM.
+kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+for crt in subtle off; do
+  for noshm in "" 1; do
+    if [ -n "$noshm" ]; then export NIRU_NO_SHM=1; else unset NIRU_NO_SHM; fi
+    printf 'layout = "ready"\n[ready]\ncrt = "%s"\n' "$crt" > "$TEST/config/niruui/lock.toml"
+    PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-ready.log" 2>&1 & LOCK=$!
+    sleep 3
+    kill -0 "$LOCK" || { cat "$TEST/lock-ready.log"; exit 1; }
+    ready_cpu=$(cpu "$(screen)" 6)
+    ready_frames=$(frames)
+    printf 'ready crt %s%s: nirulock %s%% CPU, %s distinct frames of 5\n' "$crt" "${noshm:+ (no MIT-SHM)}" "$ready_cpu" "$ready_frames"
+    [ "$ready_frames" -ge 2 ] || fail "the ready cursor did not blink"
+    awk -v c="$ready_cpu" 'BEGIN { exit !(c <= 1.0) }' || fail "ready CPU above 1%"
+    if pgrep -P "$(screen)" >/dev/null 2>&1; then fail "ready started a player"; fi
+    kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+  done
+done
+unset NIRU_NO_SHM
+printf 'PASS: ready costs next to nothing and is silent, with and without the CRT and MIT-SHM\n'

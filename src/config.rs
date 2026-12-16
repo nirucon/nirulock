@@ -45,14 +45,20 @@ pub enum Layout {
     /// NIRUX afkclock: a big segment clock in dim phosphor, the time away
     /// under it, the logo and the prompt as `haxxrain-calm` has them.
     AfkClock,
+    /// NIRUX ready: an 8-bit start screen, the password asked as a BASIC
+    /// prompt (`nirukit::retro::ready`).
+    Ready,
 }
 
 impl Layout {
     /// The layouts drawn through the haxxrain path (`haxxrain`,
-    /// `haxxrain-calm` and `afkclock`): silent, a scene per monitor, what
-    /// changed put on the screen through MIT-SHM.
+    /// `haxxrain-calm`, `afkclock` and `ready`): silent, a scene per
+    /// monitor, what changed put on the screen through MIT-SHM.
     pub fn is_haxxrain(self) -> bool {
-        matches!(self, Self::Haxxrain | Self::HaxxrainCalm | Self::AfkClock)
+        matches!(
+            self,
+            Self::Haxxrain | Self::HaxxrainCalm | Self::AfkClock | Self::Ready
+        )
     }
 
     /// The layouts that draw the NIRUX banner.
@@ -88,6 +94,7 @@ impl Layout {
                 | Self::Haxxrain
                 | Self::HaxxrainCalm
                 | Self::AfkClock
+                | Self::Ready
         )
     }
 
@@ -109,6 +116,7 @@ impl Layout {
                 | Self::Haxxrain
                 | Self::HaxxrainCalm
                 | Self::AfkClock
+                | Self::Ready
         )
     }
 
@@ -133,6 +141,7 @@ impl Layout {
             "haxxrain" => Some(Self::Haxxrain),
             "haxxrain-calm" => Some(Self::HaxxrainCalm),
             "afkclock" => Some(Self::AfkClock),
+            "ready" => Some(Self::Ready),
             _ => None,
         }
     }
@@ -158,6 +167,7 @@ impl Layout {
             Self::Haxxrain => "haxxrain",
             Self::HaxxrainCalm => "haxxrain-calm",
             Self::AfkClock => "afkclock",
+            Self::Ready => "ready",
         }
     }
 }
@@ -249,6 +259,8 @@ pub struct Config {
     pub noir: Noir,
     /// `[afkclock]`: the afkclock layout's style and time away.
     pub afkclock: crate::afkclock::Settings,
+    /// `[ready]`: the ready layout's colours, border, CRT and lines.
+    pub ready: nirukit::retro::ready::Settings,
 }
 
 /// `[board]` in lock.toml.
@@ -322,6 +334,7 @@ const KNOWN_KEYS: &[&str] = &[
     "board",
     "noir",
     "afkclock",
+    "ready",
     "palette",
 ];
 
@@ -334,7 +347,7 @@ const PALETTE_KEYS: &[&str] = &[
     "warning",
 ];
 
-const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, haxxrain-calm, afkclock, cava, minimal, terminal, runic or corner";
+const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, haxxrain-calm, afkclock, ready, cava, minimal, terminal, runic or corner";
 
 /// A number, written with or without a decimal point.
 fn number(x: &toml::Value) -> Option<f64> {
@@ -572,6 +585,7 @@ impl Default for Config {
             board: Board::default(),
             noir: Noir::default(),
             afkclock: crate::afkclock::Settings::default(),
+            ready: nirukit::retro::ready::Settings::default(),
         }
     }
 }
@@ -785,6 +799,9 @@ impl Config {
         let (afkclock, problems) = crate::afkclock::Settings::from_value(v);
         cfg.afkclock = afkclock;
         check.problems.extend(problems);
+        let (ready, problems) = nirukit::retro::ready::Settings::from_value(v);
+        cfg.ready = ready;
+        check.problems.extend(problems);
         let mut explicit_warning = false;
         if let Some(x) = v.get("palette") {
             match x.as_table() {
@@ -897,7 +914,7 @@ impl Config {
 
     pub fn describe(&self) -> String {
         format!(
-            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nquote runes: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\nafkclock: {}, time away {}\npause music: {}",
+            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nquote runes: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\nafkclock: {}, time away {}\nready: {} palette, {} border, crt {}, logo {}, time away {}, real figures {}\npause music: {}",
             config_file().display(),
             self.font_size,
             self.font_path.as_deref().unwrap_or("auto"),
@@ -913,6 +930,12 @@ impl Config {
             if self.battery_saver { "on" } else { "off" },
             self.afkclock.style.as_str(),
             if self.afkclock.afk { "on" } else { "off" },
+            self.ready.palette.as_str(),
+            self.ready.border.as_str(),
+            self.ready.crt.as_str(),
+            if self.ready.logo { "on" } else { "off" },
+            if self.ready.afk { "on" } else { "off" },
+            if self.ready.real_figures { "on" } else { "off" },
             self.pause_music.describe(),
         )
     }

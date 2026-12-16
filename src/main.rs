@@ -1170,7 +1170,8 @@ impl Lock {
             | config::Layout::Hacker
             | config::Layout::Haxxrain
             | config::Layout::HaxxrainCalm
-            | config::Layout::AfkClock => {}
+            | config::Layout::AfkClock
+            | config::Layout::Ready => {}
             config::Layout::Demo
             | config::Layout::Attract
             | config::Layout::Satie
@@ -1338,6 +1339,7 @@ impl Lock {
                 | config::Layout::Haxxrain
                 | config::Layout::HaxxrainCalm
                 | config::Layout::AfkClock
+                | config::Layout::Ready
                 | config::Layout::Hifi
                 | config::Layout::Board
                 | config::Layout::Noir => (None, ascii_info.unwrap_or(mid - line * 3)),
@@ -1772,6 +1774,7 @@ impl Lock {
                     | config::Layout::Haxxrain
                     | config::Layout::HaxxrainCalm
                     | config::Layout::AfkClock
+                    | config::Layout::Ready
                     | config::Layout::Hifi
                     | config::Layout::Board
                     | config::Layout::Noir
