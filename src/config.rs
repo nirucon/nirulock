@@ -261,6 +261,129 @@ pub struct Config {
     pub afkclock: crate::afkclock::Settings,
     /// `[ready]`: the ready layout's colours, border, CRT and lines.
     pub ready: nirukit::retro::ready::Settings,
+    /// The time away ("afk 12 min") in the layouts with a prompt block.
+    /// On by default; false leaves that row empty.
+    pub show_afk: bool,
+    /// The layouts' own switches (`[ascii]`, `[hacker]`, `[bbs]`,
+    /// `[jussi]`, `[satie]`): each layout's current look by default.
+    pub variants: Variants,
+}
+
+/// The per-layout switches of lock.toml. Every one is on by default, which
+/// is each layout's look as it always was.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Variants {
+    /// `[ascii] scanlines`: dark scanlines through a large banner.
+    pub ascii_scanlines: bool,
+    /// `[hacker] scanlines`: every second screen line a little darker.
+    pub hacker_scanlines: bool,
+    /// `[hacker] boot`: the console boots before its panes open.
+    pub hacker_boot: bool,
+    /// `[bbs] dial`: the modem dials and the board comes in at line speed.
+    pub bbs_dial: bool,
+    /// `[bbs] redial`: the line drops every five minutes and is called again.
+    pub bbs_redial: bool,
+    /// `[jussi] retune`: the radio tunes in again every five minutes.
+    pub jussi_retune: bool,
+    /// `[satie] reload`: the picture loads again every five minutes.
+    pub satie_reload: bool,
+}
+
+impl Default for Variants {
+    fn default() -> Self {
+        Self {
+            ascii_scanlines: true,
+            hacker_scanlines: true,
+            hacker_boot: true,
+            bbs_dial: true,
+            bbs_redial: true,
+            jussi_retune: true,
+            satie_reload: true,
+        }
+    }
+}
+
+/// The tables of [`Variants`] and their keys, in the order of the fields.
+const VARIANT_TABLES: &[(&str, &[&str])] = &[
+    ("ascii", &["scanlines"]),
+    ("hacker", &["scanlines", "boot"]),
+    ("bbs", &["dial", "redial"]),
+    ("jussi", &["retune"]),
+    ("satie", &["reload"]),
+];
+
+impl Variants {
+    /// Read the per-layout tables. A bad value keeps its default and is
+    /// reported; an unknown key is reported and ignored.
+    fn from_value(v: &toml::Value, check: &mut Check) -> Self {
+        let mut on = Vec::new();
+        for (name, keys) in VARIANT_TABLES {
+            let table = match v.get(*name) {
+                None => None,
+                Some(x) => match x.as_table() {
+                    Some(t) => Some(t),
+                    None => {
+                        check.bad(name, x, &format!("must be a table ([{name}])"));
+                        None
+                    }
+                },
+            };
+            if let Some(t) = table {
+                for key in t.keys() {
+                    if !keys.contains(&key.as_str()) {
+                        check.problems.push(format!(
+                            "{name}.{key}: unknown key (known: {})",
+                            keys.join(", ")
+                        ));
+                    }
+                }
+            }
+            for key in *keys {
+                let value = table.and_then(|t| t.get(*key));
+                on.push(match value {
+                    None => true,
+                    Some(x) => match x.as_bool() {
+                        Some(b) => b,
+                        None => {
+                            check.bad(&format!("{name}.{key}"), x, "must be true or false");
+                            true
+                        }
+                    },
+                });
+            }
+        }
+        Self {
+            ascii_scanlines: on[0],
+            hacker_scanlines: on[1],
+            hacker_boot: on[2],
+            bbs_dial: on[3],
+            bbs_redial: on[4],
+            jussi_retune: on[5],
+            satie_reload: on[6],
+        }
+    }
+
+    /// The switches that are off, for `--config`.
+    fn describe(&self) -> String {
+        let off: Vec<&str> = [
+            (self.ascii_scanlines, "ascii.scanlines"),
+            (self.hacker_scanlines, "hacker.scanlines"),
+            (self.hacker_boot, "hacker.boot"),
+            (self.bbs_dial, "bbs.dial"),
+            (self.bbs_redial, "bbs.redial"),
+            (self.jussi_retune, "jussi.retune"),
+            (self.satie_reload, "satie.reload"),
+        ]
+        .iter()
+        .filter(|(on, _)| !on)
+        .map(|(_, name)| *name)
+        .collect();
+        if off.is_empty() {
+            "all on".into()
+        } else {
+            format!("off: {}", off.join(", "))
+        }
+    }
 }
 
 /// `[board]` in lock.toml.
@@ -335,6 +458,12 @@ const KNOWN_KEYS: &[&str] = &[
     "noir",
     "afkclock",
     "ready",
+    "show_afk",
+    "ascii",
+    "hacker",
+    "bbs",
+    "jussi",
+    "satie",
     "palette",
 ];
 
@@ -586,6 +715,8 @@ impl Default for Config {
             noir: Noir::default(),
             afkclock: crate::afkclock::Settings::default(),
             ready: nirukit::retro::ready::Settings::default(),
+            show_afk: true,
+            variants: Variants::default(),
         }
     }
 }
@@ -639,10 +770,16 @@ impl Config {
 
     /// The settings and what is wrong with the file, for `--config`.
     pub fn load_checked() -> (Self, Report) {
-        let path = config_file();
-        let text = match std::fs::read_to_string(&path) {
+        Self::load_checked_from(&config_file(), true)
+    }
+
+    /// The settings in `path` (`nirulock --preview --config-file PATH`) and
+    /// what is wrong with them. A missing file is the defaults only when
+    /// `missing_ok`.
+    pub fn load_checked_from(path: &std::path::Path, missing_ok: bool) -> (Self, Report) {
+        let text = match std::fs::read_to_string(path) {
             Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(e) if missing_ok && e.kind() == std::io::ErrorKind::NotFound => {
                 let empty = toml::Value::Table(Default::default());
                 return Self::checked(&empty, suite_palette());
             }
@@ -802,6 +939,10 @@ impl Config {
         let (ready, problems) = nirukit::retro::ready::Settings::from_value(v);
         cfg.ready = ready;
         check.problems.extend(problems);
+        if let Some(enabled) = check.boolean(v, "show_afk") {
+            cfg.show_afk = enabled;
+        }
+        cfg.variants = Variants::from_value(v, &mut check);
         let mut explicit_warning = false;
         if let Some(x) = v.get("palette") {
             match x.as_table() {
@@ -904,6 +1045,23 @@ impl Config {
         self.reduced_motion = true;
     }
 
+    /// The preview is silent: no spectrum (CAVA would listen), quotes in
+    /// the `cava` layout's panel instead; no pause music.
+    pub fn for_preview(mut self) -> Self {
+        use crate::visual::Mode;
+        if matches!(self.visual, Mode::Auto | Mode::Cava | Mode::Music) {
+            self.visual = if self.layout == Layout::Cava {
+                Mode::Quotes
+            } else {
+                Mode::None
+            };
+        }
+        self.pause_music.enabled = false;
+        self.noir.rain_sound = false;
+        self.board.flap_sound = false;
+        self
+    }
+
     pub fn panel_mode(&self) -> crate::visual::Mode {
         if self.layout == Layout::AsciiCava && self.visual == crate::visual::Mode::Auto {
             crate::visual::Mode::Music
@@ -914,7 +1072,7 @@ impl Config {
 
     pub fn describe(&self) -> String {
         format!(
-            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nquote runes: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\nafkclock: {}, time away {}\nready: {} palette, {} border, crt {}, logo {}, time away {}, real figures {}\npause music: {}",
+            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nquote runes: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\nafkclock: {}, time away {}\nready: {} palette, {} border, crt {}, logo {}, time away {}, real figures {}\ntime away (prompt layouts): {}\nlayout switches: {}\npause music: {}",
             config_file().display(),
             self.font_size,
             self.font_path.as_deref().unwrap_or("auto"),
@@ -936,6 +1094,8 @@ impl Config {
             if self.ready.logo { "on" } else { "off" },
             if self.ready.afk { "on" } else { "off" },
             if self.ready.real_figures { "on" } else { "off" },
+            if self.show_afk { "on" } else { "off" },
+            self.variants.describe(),
             self.pause_music.describe(),
         )
     }
@@ -944,6 +1104,89 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layout_switches_default_on_and_read_their_tables() {
+        let c = Config::default();
+        assert_eq!(c.variants, Variants::default());
+        assert!(c.show_afk);
+        let v: toml::Value = "show_afk = false\n[ascii]\nscanlines = false\n[hacker]\nscanlines = false\nboot = false\n[bbs]\ndial = false\nredial = false\n[jussi]\nretune = false\n[satie]\nreload = false\n".parse().unwrap();
+        let c = Config::from_value(&v).unwrap();
+        assert!(!c.show_afk);
+        assert_eq!(
+            c.variants,
+            Variants {
+                ascii_scanlines: false,
+                hacker_scanlines: false,
+                hacker_boot: false,
+                bbs_dial: false,
+                bbs_redial: false,
+                jussi_retune: false,
+                satie_reload: false,
+            }
+        );
+        assert!(c
+            .describe()
+            .contains("off: ascii.scanlines, hacker.scanlines"));
+    }
+
+    #[test]
+    fn a_bad_layout_switch_keeps_its_default_and_the_others() {
+        let v: toml::Value = "[hacker]\nscanlines = \"no\"\nboot = false\nspeed = 3\n[bbs]\nredial = false\nsatie = 1\n".parse().unwrap();
+        let (c, report) = Config::checked(&v, None);
+        assert!(c.variants.hacker_scanlines);
+        assert!(!c.variants.hacker_boot);
+        assert!(!c.variants.bbs_redial);
+        assert!(c.variants.bbs_dial);
+        assert!(report
+            .problems
+            .iter()
+            .any(|p| p.starts_with("hacker.scanlines = \"no\"")));
+        assert!(report
+            .problems
+            .iter()
+            .any(|p| p.starts_with("hacker.speed: unknown key")));
+        assert!(report
+            .problems
+            .iter()
+            .any(|p| p.starts_with("bbs.satie: unknown key")));
+        let v: toml::Value = "jussi = true\n".parse().unwrap();
+        let (c, report) = Config::checked(&v, None);
+        assert!(c.variants.jussi_retune);
+        assert!(report.problems[0].starts_with("jussi = true: must be a table"));
+        let v: toml::Value = "show_afk = 1\n".parse().unwrap();
+        let (c, report) = Config::checked(&v, None);
+        assert!(c.show_afk);
+        assert_eq!(report.problems.len(), 1);
+    }
+
+    #[test]
+    fn the_preview_is_silent() {
+        let mut c = Config {
+            layout: Layout::Cava,
+            ..Config::default()
+        };
+        c.pause_music.enabled = true;
+        c.noir.rain_sound = true;
+        c.board.flap_sound = true;
+        let p = c.clone().for_preview();
+        assert_eq!(p.visual, crate::visual::Mode::Quotes);
+        assert!(!p.pause_music.enabled && !p.noir.rain_sound && !p.board.flap_sound);
+        let p = Config::default().for_preview();
+        assert_eq!(p.visual, crate::visual::Mode::None);
+        let quiet = Config {
+            visual: crate::visual::Mode::Quotes,
+            ..Config::default()
+        };
+        assert_eq!(quiet.for_preview().visual, crate::visual::Mode::Quotes);
+    }
+
+    #[test]
+    fn a_preview_config_file_must_exist() {
+        let (_, report) =
+            Config::load_checked_from(std::path::Path::new("/nonexistent/lock.toml"), false);
+        assert!(report.problems[0].starts_with("cannot be read"));
+    }
 
     #[test]
     fn defaults_are_sane() {

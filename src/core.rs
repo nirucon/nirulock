@@ -188,6 +188,101 @@ impl Surface {
         })
     }
 
+    /// `nirulock --preview`: an ordinary window the window manager places,
+    /// moves and closes, at most `width` x `height` and never larger than
+    /// 80 % of the screen. Never override-redirect, never grabbing: it
+    /// cannot cover the screen or hold the input. Mapped at once.
+    pub fn window(name: &str, class: &str, width: u16, height: u16) -> crate::Result<Self> {
+        let (c, screen_num) = x11rb::connect(None)?;
+        let screen = &c.setup().roots[screen_num];
+        let max_w = (u32::from(screen.width_in_pixels) * 4 / 5).max(320) as u16;
+        let max_h = (u32::from(screen.height_in_pixels) * 4 / 5).max(200) as u16;
+        let width = width.min(max_w).max(320);
+        let height = height.min(max_h).max(200);
+        let depth = screen.root_depth;
+        let root = screen.root;
+        let visual = screen.root_visual;
+        let win = c.generate_id()?;
+        let gc = c.generate_id()?;
+        let back = c.generate_id()?;
+        c.create_window(
+            depth,
+            win,
+            root,
+            0,
+            0,
+            width,
+            height,
+            0,
+            WindowClass::INPUT_OUTPUT,
+            visual,
+            &CreateWindowAux::new()
+                .override_redirect(0)
+                .background_pixel(0x000000)
+                .event_mask(
+                    EventMask::EXPOSURE
+                        | EventMask::KEY_PRESS
+                        | EventMask::BUTTON_PRESS
+                        | EventMask::STRUCTURE_NOTIFY,
+                ),
+        )?;
+        c.create_gc(gc, win, &CreateGCAux::new().graphics_exposures(0))?;
+        c.create_pixmap(depth, back, root, width, height)?;
+        c.change_property8(
+            PropMode::REPLACE,
+            win,
+            AtomEnum::WM_CLASS,
+            AtomEnum::STRING,
+            format!("{class}\0{class}\0").as_bytes(),
+        )?;
+        c.change_property8(
+            PropMode::REPLACE,
+            win,
+            AtomEnum::WM_NAME,
+            AtomEnum::STRING,
+            name.as_bytes(),
+        )?;
+        c.change_property8(
+            PropMode::REPLACE,
+            win,
+            c.intern_atom(false, b"_NET_WM_NAME")?.reply()?.atom,
+            c.intern_atom(false, b"UTF8_STRING")?.reply()?.atom,
+            name.as_bytes(),
+        )?;
+        let protocols = c.intern_atom(false, b"WM_PROTOCOLS")?.reply()?.atom;
+        let delete = c.intern_atom(false, b"WM_DELETE_WINDOW")?.reply()?.atom;
+        c.change_property32(PropMode::REPLACE, win, protocols, AtomEnum::ATOM, &[delete])?;
+        c.map_window(win)?;
+        c.flush()?;
+        Ok(Self {
+            c,
+            screen_num,
+            width,
+            height,
+            depth,
+            win,
+            gc,
+            back,
+        })
+    }
+
+    /// The preview window's new size: only the backing pixmap follows (the
+    /// window manager sized the window). True when it changed.
+    pub fn follow_size(&mut self, width: u16, height: u16) -> crate::Result<bool> {
+        if (width, height) == (self.width, self.height) || width == 0 || height == 0 {
+            return Ok(false);
+        }
+        let back = self.c.generate_id()?;
+        self.c
+            .create_pixmap(self.depth, back, self.win, width, height)?
+            .check()?;
+        let old = std::mem::replace(&mut self.back, back);
+        self.width = width;
+        self.height = height;
+        self.c.free_pixmap(old)?;
+        Ok(true)
+    }
+
     /// Resize coverage first, then prepare a fully initialized replacement buffer.
     /// A failed allocation leaves the expanded window opaque, not the desktop.
     pub fn resize(&mut self, width: u16, height: u16) -> crate::Result<bool> {

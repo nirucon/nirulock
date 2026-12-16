@@ -3,6 +3,24 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## Unreleased
+
+### Added
+
+- `nirulock --preview [--config-file PATH]`: the layout in an ordinary
+  window (about 1280x800, at most 80 % of the screen) with the settings in
+  PATH or lock.toml. No grab, no PAM, no lock marker, WM notice, trace,
+  sound, pause music or display power; typing shows the echo, Enter the
+  wrong-password look, Escape, a click or closing the window exits 0; a bad
+  value exits 2. `tests/preview.sh` (in CI) checks that a real lock started
+  beside it still takes both grabs.
+- `show_afk = true`: the time away under the entry in the prompt-block
+  layouts; false leaves the row empty.
+- Layout switches, all on by default (the look as before): `[ascii]
+  scanlines`, `[hacker] scanlines` and `boot`, `[bbs] dial` and `redial`,
+  `[jussi] retune`, `[satie] reload`. A bad value keeps its default and is
+  reported; `--config` lists the switches that are off.
+
 ## 0.48.0 (2026-12-16)
 
 ### Added

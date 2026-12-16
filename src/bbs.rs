@@ -1102,7 +1102,13 @@ impl Lock {
         if self.bbs.call.is_none() {
             self.bbs.call = Some((now, Cycle::First));
         }
-        if reduced || !self.input.is_empty() || self.state != crate::State::Prompt {
+        // `[bbs] dial = false`: the board shows at once, as when typing
+        // skips the call.
+        if reduced
+            || !self.cfg.variants.bbs_dial
+            || !self.input.is_empty()
+            || self.state != crate::State::Prompt
+        {
             self.bbs.skipped = true;
         }
         let (start, cycle) = self.bbs.call.expect("a call");
@@ -1126,6 +1132,7 @@ impl Lock {
         if phase.online()
             && t >= RELOAD
             && !reduced
+            && self.cfg.variants.bbs_redial
             && quiet
             && self.input.is_empty()
             && self.state == crate::State::Prompt
@@ -1241,7 +1248,7 @@ impl Lock {
         if !reduced {
             let into = t % BLINK;
             sooner(Duration::from_secs_f32((BLINK - into).max(0.01)));
-            if t < RELOAD {
+            if t < RELOAD && self.cfg.variants.bbs_redial {
                 sooner(Duration::from_secs_f32(RELOAD - t + 0.01));
             }
         }
