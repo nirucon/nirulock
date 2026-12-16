@@ -42,12 +42,17 @@ pub enum Layout {
     Haxxrain,
     /// NIRUX haxxrain calm: haxxrain without the decoded bands.
     HaxxrainCalm,
+    /// NIRUX afkclock: a big segment clock in dim phosphor, the time away
+    /// under it, the logo and the prompt as `haxxrain-calm` has them.
+    AfkClock,
 }
 
 impl Layout {
-    /// The NIRUX haxxrain layouts (`haxxrain` and `haxxrain-calm`).
+    /// The layouts drawn through the haxxrain path (`haxxrain`,
+    /// `haxxrain-calm` and `afkclock`): silent, a scene per monitor, what
+    /// changed put on the screen through MIT-SHM.
     pub fn is_haxxrain(self) -> bool {
-        matches!(self, Self::Haxxrain | Self::HaxxrainCalm)
+        matches!(self, Self::Haxxrain | Self::HaxxrainCalm | Self::AfkClock)
     }
 
     /// The layouts that draw the NIRUX banner.
@@ -77,7 +82,12 @@ impl Layout {
     pub fn keeps_still(self) -> bool {
         matches!(
             self,
-            Self::Hifi | Self::Board | Self::Noir | Self::Haxxrain | Self::HaxxrainCalm
+            Self::Hifi
+                | Self::Board
+                | Self::Noir
+                | Self::Haxxrain
+                | Self::HaxxrainCalm
+                | Self::AfkClock
         )
     }
 
@@ -98,6 +108,7 @@ impl Layout {
                 | Self::Noir
                 | Self::Haxxrain
                 | Self::HaxxrainCalm
+                | Self::AfkClock
         )
     }
 
@@ -121,6 +132,7 @@ impl Layout {
             "noir" => Some(Self::Noir),
             "haxxrain" => Some(Self::Haxxrain),
             "haxxrain-calm" => Some(Self::HaxxrainCalm),
+            "afkclock" => Some(Self::AfkClock),
             _ => None,
         }
     }
@@ -145,6 +157,7 @@ impl Layout {
             Self::Noir => "noir",
             Self::Haxxrain => "haxxrain",
             Self::HaxxrainCalm => "haxxrain-calm",
+            Self::AfkClock => "afkclock",
         }
     }
 }
@@ -234,6 +247,8 @@ pub struct Config {
     pub board: Board,
     /// `[noir]`: the film noir room.
     pub noir: Noir,
+    /// `[afkclock]`: the afkclock layout's style and time away.
+    pub afkclock: crate::afkclock::Settings,
 }
 
 /// `[board]` in lock.toml.
@@ -306,6 +321,7 @@ const KNOWN_KEYS: &[&str] = &[
     "pause_music",
     "board",
     "noir",
+    "afkclock",
     "palette",
 ];
 
@@ -318,7 +334,7 @@ const PALETTE_KEYS: &[&str] = &[
     "warning",
 ];
 
-const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, haxxrain-calm, cava, minimal, terminal, runic or corner";
+const LAYOUTS: &str = "must be ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, haxxrain-calm, afkclock, cava, minimal, terminal, runic or corner";
 
 /// A number, written with or without a decimal point.
 fn number(x: &toml::Value) -> Option<f64> {
@@ -555,6 +571,7 @@ impl Default for Config {
             reduced_motion: false,
             board: Board::default(),
             noir: Noir::default(),
+            afkclock: crate::afkclock::Settings::default(),
         }
     }
 }
@@ -765,6 +782,9 @@ impl Config {
             Ok(noir) => cfg.noir.rain_sound = noir[0].unwrap_or(false),
             Err(e) => check.bad_text("noir", v.get("noir"), &e.to_string()),
         }
+        let (afkclock, problems) = crate::afkclock::Settings::from_value(v);
+        cfg.afkclock = afkclock;
+        check.problems.extend(problems);
         let mut explicit_warning = false;
         if let Some(x) = v.get("palette") {
             match x.as_table() {
@@ -877,7 +897,7 @@ impl Config {
 
     pub fn describe(&self) -> String {
         format!(
-            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nquote runes: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\npause music: {}",
+            "config: {}\nfont size: {}\nfont: {}\nlayout: {}\nprompt echo: {}\nvisualizer: {}\nvisual: {}\nquotes: {}\nrune font: {}\nquote runes: {}\nautomatic unlock: never\nlegacy lock_timeout_minutes: {} (ignored)\nshow hostname: {}\nbattery saver: {}\nafkclock: {}, time away {}\npause music: {}",
             config_file().display(),
             self.font_size,
             self.font_path.as_deref().unwrap_or("auto"),
@@ -891,6 +911,8 @@ impl Config {
             self.lock_timeout_minutes,
             if self.show_hostname { "on" } else { "off" },
             if self.battery_saver { "on" } else { "off" },
+            self.afkclock.style.as_str(),
+            if self.afkclock.afk { "on" } else { "off" },
             self.pause_music.describe(),
         )
     }

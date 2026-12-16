@@ -4,7 +4,7 @@
 # font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 font_size = 22.0
 
-# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | haxxrain | haxxrain-calm | cava | minimal | terminal | runic | corner
+# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | haxxrain | haxxrain-calm | afkclock | cava | minimal | terminal | runic | corner
 # ascii-cava (the default, "NIRUX ascii"): the NIRUX banner typed out slowly
 # on every screen like an old terminal, "A MINIMAL X11 DESKTOP" and a blinking
 # cursor under it, in the theme's accent colour; the CAVA spectrum, as wide as
@@ -54,6 +54,12 @@ font_size = 22.0
 # haxxrain-calm: haxxrain without the bands of text: the rain, the logo and
 # the prompt with the clock; the other monitors show the clock under the
 # logo; no sound at all.
+# afkclock: a big segment clock (HH:MM, about two thirds of the screen wide)
+# in dim phosphor with scanlines and the unlit segments faintly showing, the
+# colon blinking once a second, the time away under it (AFK 00:42), then the
+# chrome NIRUX logo and the prompt; the other monitors show the clock under
+# the logo. Style and time away in [afkclock] below. Near-zero CPU: only
+# what changes is drawn. No sound at all.
 # cava: a large clock above the spectrum or a quote.
 layout = "ascii-cava"
 visualizer = true
@@ -162,6 +168,16 @@ flap_sound = false
 # under its rules ([pause_music] on, stops on unlock and with the display).
 # Never SID. Off by default: the room is silent.
 rain_sound = false
+
+# The afkclock layout (NIRUSCREENSAVER's afkclock scene reads its own
+# [afkclock] in screensaver.toml).
+[afkclock]
+# vfd (the default): cyan green, like a vacuum fluorescent display.
+# amber: amber phosphor. flip: split-flap cards that turn over when the
+# minute changes. accent: phosphor in the theme's accent colour.
+style = "vfd"
+# The time away under the clock, AFK HH:MM. false hides it.
+afk = true
 
 [palette]
 background = "000000"

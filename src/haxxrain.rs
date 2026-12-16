@@ -14,19 +14,57 @@
 //! server's idle time when the lock started (a manual lock: the lock key).
 //! The clock stands in the prompt only. The host name is never shown here:
 //! `show_hostname` is accepted and ignored by this layout.
+//!
+//! The `afkclock` layout goes the same way with another scene
+//! (`crate::afkclock`, shared with NIRUSCREENSAVER): a big segment clock,
+//! the time away under it, the logo and the prompt. It changes only when
+//! the colon blinks (twice a second), a minute turns, the prompt changes
+//! or a split-flap card turns (a short run of frames).
 
-use crate::{display::Area, Lock, Result};
+use crate::{afkclock, display::Area, Lock, Result};
 use nirukit::retro::{haxxrain, paint};
 use std::time::{Duration, Instant};
 use x11rb::protocol::xproto::ConnectionExt as _;
 
 const FRAME: Duration = Duration::from_nanos((1e9 / haxxrain::FPS as f64) as u64);
+/// A turning card's frames (`afkclock`'s `flip`).
+const FLIP_FRAME: Duration = Duration::from_nanos((1e9 / afkclock::FLIP_FPS as f64) as u64);
+
+/// A monitor's scene: the rain or the clock.
+pub enum Any {
+    Rain(Box<haxxrain::Scene>),
+    Clock(Box<afkclock::Scene>),
+}
+
+impl Any {
+    fn redraw_all(&mut self) {
+        match self {
+            Self::Rain(s) => s.redraw_all(),
+            Self::Clock(s) => s.redraw_all(),
+        }
+    }
+
+    fn picture(&self) -> &nirukit::retro::paint::Img {
+        match self {
+            Self::Rain(s) => s.picture(),
+            Self::Clock(s) => s.picture(),
+        }
+    }
+
+    /// Whether it moves at its frame rate (the rain; a turning card).
+    fn moving(&self) -> bool {
+        match self {
+            Self::Rain(s) => s.moving(),
+            Self::Clock(s) => s.turning(),
+        }
+    }
+}
 
 /// The layout's state between frames.
 #[derive(Default)]
 pub struct State {
     /// Per monitor: its top left and the scene.
-    screens: Vec<((i32, i32), haxxrain::Scene)>,
+    screens: Vec<((i32, i32), Any)>,
     /// Per monitor: the scene's upload (MIT-SHM where the server has it).
     /// Kept when the scenes are made again: a segment of the same size is
     /// used again.
@@ -39,6 +77,8 @@ pub struct State {
     last_t: f32,
     /// The monitors and colours the scenes were made for.
     key: Option<(Vec<Area>, Area, u64)>,
+    /// `afkclock`: seconds to its next change (from its last frame).
+    clock_wait: Option<f64>,
     start: Option<Instant>,
     /// The last input before the lock, Unix seconds (read once).
     last_input: Option<u64>,
@@ -73,11 +113,18 @@ impl Lock {
         } else {
             self.outputs.clone()
         };
+        let look = match self.cfg.layout {
+            crate::config::Layout::HaxxrainCalm => 1,
+            crate::config::Layout::AfkClock => {
+                let a = &self.cfg.afkclock;
+                2 + 2 * a.style as u64 + 16 * u64::from(a.afk)
+            }
+            _ => 0,
+        };
         let key = (
             screens.clone(),
             area,
-            colours_key(&self.cfg.palette, self.cfg.warning)
-                ^ u64::from(self.cfg.layout == crate::config::Layout::HaxxrainCalm),
+            colours_key(&self.cfg.palette, self.cfg.warning) ^ look,
         );
         if self.haxxrain.key.as_ref() == Some(&key) {
             return false;
@@ -88,6 +135,8 @@ impl Lock {
         let colours = haxxrain::Colours::new(&self.cfg.palette, self.cfg.warning);
         let reduced = self.cfg.reduced_motion;
         let calm = self.cfg.layout == crate::config::Layout::HaxxrainCalm;
+        let clock =
+            (self.cfg.layout == crate::config::Layout::AfkClock).then_some(self.cfg.afkclock);
         let seed = self.haxxrain.seed;
         let font = &self.renderer;
         self.haxxrain.screens = screens
@@ -99,20 +148,34 @@ impl Lock {
                 } else {
                     haxxrain::Role::Logo
                 };
-                let make = if calm {
-                    haxxrain::Scene::new_calm
+                let seed = seed.wrapping_add(i as u32 * 0x9e37);
+                let (w, h) = (i32::from(s.width), i32::from(s.height));
+                let scene = if let Some(settings) = clock {
+                    Any::Clock(Box::new(afkclock::Scene::new(
+                        w,
+                        h,
+                        role,
+                        colours.clone(),
+                        settings,
+                        seed,
+                        reduced,
+                    )))
                 } else {
-                    haxxrain::Scene::new
+                    let make = if calm {
+                        haxxrain::Scene::new_calm
+                    } else {
+                        haxxrain::Scene::new
+                    };
+                    Any::Rain(Box::new(make(
+                        w,
+                        h,
+                        role,
+                        colours.clone(),
+                        Some(font),
+                        seed,
+                        reduced,
+                    )))
                 };
-                let scene = make(
-                    i32::from(s.width),
-                    i32::from(s.height),
-                    role,
-                    colours.clone(),
-                    Some(font),
-                    seed.wrapping_add(i as u32 * 0x9e37),
-                    reduced,
-                );
                 ((i32::from(s.x), i32::from(s.y)), scene)
             })
             .collect();
@@ -192,13 +255,31 @@ impl Lock {
             afk: &afk,
             prompt: Some(&prompt),
         };
+        // The clock's facts: the wall clock at `at` (a frame drawn ahead
+        // shows the time of its deadline).
+        let unix = unix_at(at);
+        let local = chrono::Local::now()
+            + chrono::Duration::from_std(at.saturating_duration_since(Instant::now()))
+                .unwrap_or_default();
+        let clock_facts = {
+            use chrono::Timelike;
+            afkclock::Facts {
+                hour: local.hour(),
+                minute: local.minute(),
+                unix,
+                since,
+                prompt: None,
+            }
+        };
         let trace = *self
             .haxxrain
             .trace
             .get_or_insert_with(|| std::env::var_os("NIRU_SCENE_TRACE").is_some_and(|v| v == "1"));
         let mut drawn = Vec::new();
         let mut moving = false;
+        let clock = self.cfg.layout == crate::config::Layout::AfkClock;
         let st = &mut self.haxxrain;
+        st.clock_wait = None;
         st.uploads.resize_with(st.screens.len(), paint::Upload::new);
         for upload in &mut st.uploads {
             upload.begin(&self.surface.c)?;
@@ -207,16 +288,32 @@ impl Lock {
             if full {
                 scene.redraw_all();
             }
-            let rects = scene.update(t, &facts);
+            let rects = match scene {
+                Any::Rain(scene) => scene.update(t, &facts),
+                Any::Clock(scene) => {
+                    let prompt = (scene.role() == haxxrain::Role::Prompt).then_some(&prompt);
+                    let f = afkclock::Facts {
+                        prompt,
+                        ..clock_facts.clone()
+                    };
+                    let rects = scene.update(t, &f);
+                    let typing = !prompt.is_none_or(|p| p.entry.is_empty());
+                    let wait = scene.wait(unix, since, typing);
+                    st.clock_wait = Some(st.clock_wait.map_or(wait, |w: f64| w.min(wait)));
+                    rects
+                }
+            };
             moving |= scene.moving();
             drawn.extend(upload.put(&self.surface, *x, *y, scene.picture(), &rects)?);
         }
         if trace {
             let area: i64 = drawn.iter().map(|r| i64::from(r.2) * i64::from(r.3)).sum();
+            let name = if clock { "afkclock" } else { "haxxrain" };
             eprintln!(
-                "scene {t:.6} haxxrain {} {area} {:.3}",
+                "scene {t:.6} {name} {} {area} {:.3} {:.4}",
                 drawn.len(),
-                began.elapsed().as_secs_f64() * 1e3
+                began.elapsed().as_secs_f64() * 1e3,
+                unix_at(Instant::now())
             );
         }
         Ok((drawn, moving))
@@ -227,6 +324,19 @@ impl Lock {
     /// minute (the clock), or the cursor's blink while typing is shown
     /// still.
     fn haxxrain_schedule(&mut self, moving: bool, now: Instant) {
+        if self.cfg.layout == crate::config::Layout::AfkClock {
+            // The clock's own next change: a card's next frame on an even
+            // clock, else the colon, the cursor or the minute.
+            self.haxxrain.next = Some(if moving {
+                let due = self.haxxrain.next.unwrap_or(now);
+                due.max(now.checked_sub(FLIP_FRAME).unwrap_or(now)) + FLIP_FRAME
+            } else {
+                let wait = self.haxxrain.clock_wait.unwrap_or(1.0);
+                // From the frame's own time: `now` is its deadline or later.
+                now + Duration::from_secs_f64((wait + 0.003).clamp(0.002, 60.0))
+            });
+            return;
+        }
         self.haxxrain.next = Some(if moving {
             let due = self.haxxrain.next.unwrap_or(now);
             due.max(now.checked_sub(FRAME).unwrap_or(now)) + FRAME
@@ -302,7 +412,7 @@ impl Lock {
         let moving = if ready.is_empty() {
             // Nothing prepared: this frame now, as it stands at its
             // deadline when on time.
-            let at = if now.duration_since(due) < FRAME {
+            let at = if now.duration_since(due) < self.haxxrain_frame() {
                 due
             } else {
                 now
@@ -328,6 +438,15 @@ impl Lock {
             }
         }
         Ok(())
+    }
+
+    /// The frame interval while the scene moves.
+    fn haxxrain_frame(&self) -> Duration {
+        if self.cfg.layout == crate::config::Layout::AfkClock {
+            FLIP_FRAME
+        } else {
+            FRAME
+        }
     }
 
     /// The next frame's deadline, for the loop's precise wait.
@@ -359,6 +478,17 @@ impl Lock {
             self.haxxrain.next = None;
         }
     }
+}
+
+/// The wall clock at `at`, Unix seconds with the fraction.
+fn unix_at(at: Instant) -> f64 {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0);
+    let ahead = at.saturating_duration_since(Instant::now()).as_secs_f64();
+    let behind = Instant::now().saturating_duration_since(at).as_secs_f64();
+    now + ahead - behind
 }
 
 #[cfg(test)]

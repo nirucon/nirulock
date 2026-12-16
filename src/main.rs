@@ -16,6 +16,7 @@
 // lock's code, the PAM conversation above all, stays as it was reviewed.
 #![allow(clippy::manual_c_str_literals, clippy::unnecessary_map_or)]
 
+mod afkclock;
 mod arcade;
 mod ascii;
 mod attract;
@@ -1168,7 +1169,8 @@ impl Lock {
             config::Layout::Bbs
             | config::Layout::Hacker
             | config::Layout::Haxxrain
-            | config::Layout::HaxxrainCalm => {}
+            | config::Layout::HaxxrainCalm
+            | config::Layout::AfkClock => {}
             config::Layout::Demo
             | config::Layout::Attract
             | config::Layout::Satie
@@ -1335,6 +1337,7 @@ impl Lock {
                 | config::Layout::Hacker
                 | config::Layout::Haxxrain
                 | config::Layout::HaxxrainCalm
+                | config::Layout::AfkClock
                 | config::Layout::Hifi
                 | config::Layout::Board
                 | config::Layout::Noir => (None, ascii_info.unwrap_or(mid - line * 3)),
@@ -1768,6 +1771,7 @@ impl Lock {
                     | config::Layout::Hacker
                     | config::Layout::Haxxrain
                     | config::Layout::HaxxrainCalm
+                    | config::Layout::AfkClock
                     | config::Layout::Hifi
                     | config::Layout::Board
                     | config::Layout::Noir

@@ -37,7 +37,7 @@ before it shows an own desktop whose lock could not be confirmed.
   (`[SE] password:`) when more than one layout is configured.
 - Real XKB input via libxkbcommon (dead keys, AltGr, keypad, compose), loaded
   at run time with a built-in fallback.
-- Eighteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `haxxrain-calm` (the same without the bands of text), `cava`, `minimal`, `terminal`, `runic` and `corner`.
+- Nineteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `haxxrain-calm` (the same without the bands of text), `afkclock` (a big phosphor segment clock with the time away, silent), `cava`, `minimal`, `terminal`, `runic` and `corner`.
 - `visual = "auto"`: CAVA spectrum only while music plays, otherwise rotating
   quotes; CAVA and audio monitoring stop completely with the display off.
 - Password-length hiding with `prompt_echo = "pulse"`.
@@ -151,6 +151,7 @@ Choose one with `layout`:
 | `noir` | A 1940s film noir room in black and white: rain runs down the window, the blinds throw their stripes on the wall, now and then a passing car's lights sweep across, and a quote is typed out on the wall; film grain and a soft vignette; silent unless `[noir] rain_sound = true`; the prompt below |
 | `haxxrain` | NIRUX haxxrain: binary rain whose bits are real ASCII (NIRUX, A MINIMAL X11 DESKTOP, the time away such as AFK 17 MIN) in the theme's accent behind the chrome NIRUX logo; now and then a band of the rain resolves into plain text that glides by; the password field, clock and date under the logo in the retro font; no sound at all |
 | `haxxrain-calm` | NIRUX haxxrain calm: `haxxrain` without the bands of text gliding by; the rain, the logo, and the clock, date and password field under it; the other monitors show the clock under the logo; no sound at all |
+| `afkclock` | NIRUX afkclock: a big segment clock (HH:MM) in dim phosphor with scanlines and faint unlit segments, the colon blinking, the time away under it (AFK 00:42), then the chrome NIRUX logo and the prompt; styles `vfd`, `amber`, `flip` (split-flap cards) and `accent` in `[afkclock]`; draws only what changes; no sound at all |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
 | `minimal` | Centred clock, lock state, away time and prompt |
 | `terminal` | Left-aligned monospace screen with a `~$ lock` line |
@@ -660,6 +661,41 @@ shows the tagline, the clock, the date and the password field under the
 logo as in `haxxrain`; the other monitors show the clock under the logo,
 forming and dissolving with it. Silent, 15 frames a second, the same
 theme colours.
+
+### The afkclock layout
+
+![The afkclock layout](docs/screenshots/afkclock.png)
+
+`layout = "afkclock"` ("NIRUX afkclock") is a big segment clock, HH:MM
+about two thirds of the screen wide, in the dim glow of an old phosphor
+display: scanlines, the unlit segments faintly behind the lit ones, a
+soft glow, and the colon blinking once a second. Under it stands the time
+away from the keyboard, `AFK 00:42` (hours and minutes since the last
+input before the lock, as `haxxrain` counts it), and under that the chrome
+NIRUX logo and the prompt as in `haxxrain-calm` (tagline, date, password
+field; the big clock stands for the small one). The other monitors show
+the logo above the clock.
+
+```toml
+layout = "afkclock"
+
+[afkclock]
+style = "vfd"   # vfd (cyan green, default), amber, flip or accent
+afk = true      # false hides the time away
+```
+
+`flip` puts each digit on a split-flap card; when the minute changes, the
+cards that change turn over in about 0.4 seconds (30 frames a second,
+drawn ahead through MIT-SHM). `accent` takes the theme's accent colour.
+
+Only what changes is drawn: the background, the faint segments and the
+logo once; then the colon's two dots twice a second, the digits and the
+time away once a minute. With reduced motion (or the battery saver) the
+colon stays lit and the cards change without turning: one change a
+minute. The clock moves a few pixels every ten minutes against burn-in.
+Silent: no pause music, no typing click, no lock or unlock sound.
+The scene itself is `src/afkclock.rs`, shared verbatim with
+NIRUSCREENSAVER's `afkclock` scene (`tests/twin-drift.sh`).
 
 ### Music or quotes
 

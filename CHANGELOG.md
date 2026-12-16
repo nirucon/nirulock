@@ -3,6 +3,39 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.48.0 (2026-12-16)
+
+### Added
+
+- **The afkclock layout** (`layout = "afkclock"`, "NIRUX afkclock"): a big
+  segment clock, HH:MM about two thirds of the screen wide, in dim phosphor
+  with scanlines, a soft glow and the unlit segments faintly showing; the
+  colon blinks once a second. Under it the time away, `AFK 00:42`, then the
+  chrome NIRUX logo and the prompt as in `haxxrain-calm` (without its small
+  clock). The other monitors show the logo above the clock. Silent.
+- `[afkclock]` in lock.toml: `style = "vfd"` (cyan green, the default),
+  `"amber"`, `"flip"` (split-flap cards that turn over in 0.42 s when the
+  minute changes, 30 frames a second drawn ahead through MIT-SHM) or
+  `"accent"` (the theme's accent); `afk = false` hides the time away.
+- The scene is `src/afkclock.rs`, shared verbatim with NIRUSCREENSAVER;
+  `tests/twin-drift.sh` now compares it as well as `src/runes.rs`.
+
+### Performance
+
+- Only what changes is drawn: the background, faint segments and logo
+  once, the colon's two dots twice a second, digits and time away once a
+  minute. With reduced motion (or the battery saver) the colon stays lit
+  and the cards do not turn: one change a minute. Every ten minutes the
+  clock moves a few pixels (burn-in). Measured in a private Xvfb at
+  1920x1200 with the process held to 25 % of a core (3 x 20 s):
+  afkclock 0.15 to 0.49 % CPU and 2.0 to 2.3 wakeups a
+  second (haxxrain-calm 2.4 to 4.5 % and 19 to 23), at most one late frame
+  (the first colon blink after the first picture); at 3840x2160 0.36 % and
+  2.3 a second (haxxrain-calm 8.6 to 9.1 % and 30 to 32). A minute with
+  turning cards (flip, 65 s): 0.60 %, 16 card frames, 5 late. Reduced
+  motion: 0.00 %, one picture. The first picture takes 0.16 to 0.31 s on
+  that quarter core (0.8 s at 3840x2160); the haze is a 65-step lookup.
+
 ## 0.47.0 (2026-12-15)
 
 ### Changed

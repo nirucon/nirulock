@@ -424,3 +424,41 @@ for noshm in "" 1; do
 done
 unset NIRU_NO_SHM
 printf 'PASS: haxxrain-calm runs within budget and silent, with and without MIT-SHM\n'
+
+# afkclock: only what changes is drawn, so it costs next to nothing: the
+# colon blinks (the picture changes within a second), the CPU stays under
+# 1 %, nothing plays; with reduced motion the colon stays lit and nothing
+# changes away from a minute. vfd and flip, with and without MIT-SHM.
+kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+for style in vfd flip; do
+  for noshm in "" 1; do
+    if [ -n "$noshm" ]; then export NIRU_NO_SHM=1; else unset NIRU_NO_SHM; fi
+    printf 'layout = "afkclock"\n[afkclock]\nstyle = "%s"\n' "$style" > "$TEST/config/niruui/lock.toml"
+    away_from_minute
+    PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-afk.log" 2>&1 & LOCK=$!
+    sleep 3
+    kill -0 "$LOCK" || { cat "$TEST/lock-afk.log"; exit 1; }
+    afk_cpu=$(cpu "$(screen)" 6)
+    afk_frames=$(frames)
+    printf 'afkclock %s%s: nirulock %s%% CPU, %s distinct frames of 5\n' "$style" "${noshm:+ (no MIT-SHM)}" "$afk_cpu" "$afk_frames"
+    [ "$afk_frames" -ge 2 ] || fail "the afkclock colon did not blink"
+    awk -v c="$afk_cpu" 'BEGIN { exit !(c <= 1.0) }' || fail "afkclock CPU above 1%"
+    if pgrep -P "$(screen)" >/dev/null 2>&1; then fail "afkclock started a player"; fi
+    kill "$LOCK" 2>/dev/null || :; wait "$LOCK" 2>/dev/null || :; LOCK=
+  done
+done
+unset NIRU_NO_SHM
+mkdir -p "$TEST/config/niruwm"
+printf 'schema = 1\n[motion]\nreduced = true\n' > "$TEST/config/niruwm/appearance.toml"
+printf 'layout = "afkclock"\n' > "$TEST/config/niruui/lock.toml"
+away_from_minute
+PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-afk.log" 2>&1 & LOCK=$!
+sleep 3
+kill -0 "$LOCK" || { cat "$TEST/lock-afk.log"; exit 1; }
+still_cpu=$(cpu "$(screen)" 6)
+still_frames=$(frames)
+printf 'afkclock reduced: nirulock %s%% CPU, %s distinct frames of 5\n' "$still_cpu" "$still_frames"
+[ "$still_frames" -eq 1 ] || fail "afkclock changed with reduced motion"
+awk -v c="$still_cpu" 'BEGIN { exit !(c <= 0.3) }' || fail "afkclock CPU above 0.3% with reduced motion"
+rm -f "$TEST/config/niruwm/appearance.toml"
+printf 'PASS: afkclock costs next to nothing, silent, with and without MIT-SHM, still with reduced motion\n'
