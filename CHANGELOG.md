@@ -3,9 +3,24 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
-## Unreleased
+## 0.49.0 (2026-12-16)
 
 ### Added
+
+- **The ready layout** (`layout = "ready"`, "NIRUX ready"): an original
+  8-bit home computer start screen from NIRUKIT 0.15.0
+  (`nirukit::retro::ready`): a border in the theme's accent, the NIRUX logo
+  in block graphics, `**** NIRUX BASIC V0.15 ****`, `READY.`, a program
+  that prints the time every second and the time away, and the password as
+  a BASIC prompt (`LOGIN USER`, `PASSWORD? ****` with a blinking block
+  cursor; `?SYNTAX ERROR` and `READY.` when it is wrong; Caps Lock as
+  `?CAPS LOCK IS ON`). `[ready]`: `palette` (theme, classic, amber, green,
+  mono), `border` (off, narrow, wide), `crt` (off, subtle, strong),
+  `logo`, `afk`, `banner`, `real_figures`. Drawn through the haxxrain path
+  (MIT-SHM, only the changed cells); it wakes twice a second. Measured in a
+  private Xvfb at 1920x1200 under a 25 % CPU quota: about 0.07 % CPU and 2
+  wakeups a second. `tests/resource-check.sh` checks it with and without
+  the CRT and MIT-SHM.
 
 - `nirulock --preview [--config-file PATH]`: the layout in an ordinary
   window (about 1280x800, at most 80 % of the screen) with the settings in

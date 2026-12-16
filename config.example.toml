@@ -4,7 +4,7 @@
 # font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 font_size = 22.0
 
-# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | haxxrain | haxxrain-calm | afkclock | cava | minimal | terminal | runic | corner
+# ascii-cava | ascii | demo | attract | satie | jussi | bbs | hacker | hifi | board | noir | haxxrain | haxxrain-calm | afkclock | ready | cava | minimal | terminal | runic | corner
 # ascii-cava (the default, "NIRUX ascii"): the NIRUX banner typed out slowly
 # on every screen like an old terminal, "A MINIMAL X11 DESKTOP" and a blinking
 # cursor under it, in the theme's accent colour; the CAVA spectrum, as wide as
@@ -60,6 +60,12 @@ font_size = 22.0
 # chrome NIRUX logo and the prompt; the other monitors show the clock under
 # the logo. Style and time away in [afkclock] below. Near-zero CPU: only
 # what changes is drawn. No sound at all.
+# ready: an 8-bit home computer start screen: a wide border in the theme's
+# accent, the NIRUX logo in block graphics, **** NIRUX BASIC V0.15 ****,
+# READY., a small program that prints the time every second and the time
+# away, and the password asked as a BASIC prompt (LOGIN, PASSWORD? with a
+# blinking block cursor; a wrong one prints ?SYNTAX ERROR). Colours,
+# border, CRT look and lines in [ready] below. Near-zero CPU. No sound.
 # cava: a large clock above the spectrum or a quote.
 layout = "ascii-cava"
 visualizer = true
@@ -184,6 +190,28 @@ rain_sound = false
 style = "vfd"
 # The time away under the clock, AFK HH:MM. false hides it.
 afk = true
+
+# The ready layout (NIRUSCREENSAVER's ready scene reads its own [ready] in
+# screensaver.toml, or this one with follow_lock = true there).
+[ready]
+# theme (the default): the accent as the border, the theme's dark
+# background and its text colour. classic: light blue on dark blue.
+# amber, green: phosphor. mono: grey on black.
+palette = "theme"
+# off, narrow or wide (the default).
+border = "wide"
+# off: sharp square pixels. subtle (the default): a slight curvature and
+# light scanlines. strong: more of both and darker corners.
+crt = "subtle"
+# The NIRUX logo in block graphics at the top.
+logo = true
+# The time away the program prints under the time (AFK 00:42).
+afk = true
+# The first line, at most 38 characters; empty means
+# **** NIRUX BASIC V0.15 **** with the installed NIRUX version.
+banner = ""
+# true: this machine's memory and uptime instead of 64K RAM SYSTEM.
+real_figures = false
 
 # Switches of single layouts. Each is on by default, which is the layout's
 # look as it always was.

@@ -37,7 +37,7 @@ before it shows an own desktop whose lock could not be confirmed.
   (`[SE] password:`) when more than one layout is configured.
 - Real XKB input via libxkbcommon (dead keys, AltGr, keypad, compose), loaded
   at run time with a built-in fallback.
-- Nineteen layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `haxxrain-calm` (the same without the bands of text), `afkclock` (a big phosphor segment clock with the time away, silent), `cava`, `minimal`, `terminal`, `runic` and `corner`.
+- Twenty layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `haxxrain-calm` (the same without the bands of text), `afkclock` (a big phosphor segment clock with the time away, silent), `ready` (an 8-bit home computer start screen with the password as a BASIC prompt, silent), `cava`, `minimal`, `terminal`, `runic` and `corner`.
 - `visual = "auto"`: CAVA spectrum only while music plays, otherwise rotating
   quotes; CAVA and audio monitoring stop completely with the display off.
 - Password-length hiding with `prompt_echo = "pulse"`.
@@ -160,6 +160,7 @@ Choose one with `layout`:
 | `haxxrain` | NIRUX haxxrain: binary rain whose bits are real ASCII (NIRUX, A MINIMAL X11 DESKTOP, the time away such as AFK 17 MIN) in the theme's accent behind the chrome NIRUX logo; now and then a band of the rain resolves into plain text that glides by; the password field, clock and date under the logo in the retro font; no sound at all |
 | `haxxrain-calm` | NIRUX haxxrain calm: `haxxrain` without the bands of text gliding by; the rain, the logo, and the clock, date and password field under it; the other monitors show the clock under the logo; no sound at all |
 | `afkclock` | NIRUX afkclock: a big segment clock (HH:MM) in dim phosphor with scanlines and faint unlit segments, the colon blinking, the time away under it (AFK 00:42), then the chrome NIRUX logo and the prompt; styles `vfd`, `amber`, `flip` (split-flap cards) and `accent` in `[afkclock]`; draws only what changes; no sound at all |
+| `ready` | NIRUX ready: an 8-bit home computer start screen: a wide border in the theme's accent, the NIRUX logo in block graphics, `**** NIRUX BASIC V0.15 ****`, `READY.`, a program that prints the time every second and the time away, and the password as a BASIC prompt (`LOGIN`, `PASSWORD?` with a blinking block cursor, `?SYNTAX ERROR` when it is wrong); colours, border and CRT look in `[ready]`; no sound at all |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
 | `minimal` | Centred clock, lock state, away time and prompt |
 | `terminal` | Left-aligned monospace screen with a `~$ lock` line |
@@ -704,6 +705,58 @@ minute. The clock moves a few pixels every ten minutes against burn-in.
 Silent: no pause music, no typing click, no lock or unlock sound.
 The scene itself is `src/afkclock.rs`, shared verbatim with
 NIRUSCREENSAVER's `afkclock` scene (`tests/twin-drift.sh`).
+
+### The ready layout
+
+![The ready layout](docs/screenshots/ready.png)
+
+`layout = "ready"` ("NIRUX ready") is an original 8-bit home computer
+start screen: a wide border in the theme's accent around a 40 by 25 text
+screen in the theme's dark background, the NIRUX logo in quarter blocks,
+the banner `**** NIRUX BASIC V0.15 ****` (the installed NIRUX version),
+`64K RAM SYSTEM  38911 BYTES FREE` and `READY.`. Then a small program runs:
+`PRINT TI$:PRINT AFK$` prints the time (every second) and the time away
+(`AFK 00:42`), and the lock asks as BASIC would:
+
+```text
+LOGIN NIRU
+PASSWORD? ********
+```
+
+with a blinking block cursor. A wrong password prints `?SYNTAX ERROR` and
+`READY.`; Caps Lock and other notes print as BASIC errors
+(`?CAPS LOCK IS ON`), the keyboard layout stands at the end of the LOGIN
+line when there are several. The other monitors show the same screen with
+the cursor after `READY.`. The font is NIRUX's own 8x8 pixel font and the
+texts are NIRUX's: nothing is taken from an old machine.
+
+```toml
+layout = "ready"
+
+[ready]
+palette = "theme"     # theme (default), classic, amber, green or mono
+border = "wide"       # off, narrow or wide (default)
+crt = "subtle"        # off, subtle (default) or strong
+logo = true           # the NIRUX logo in block graphics
+afk = true            # the time away under the time
+banner = ""           # empty: **** NIRUX BASIC V0.15 ****; at most 38 characters
+real_figures = false  # true: this machine's memory and uptime
+```
+
+`theme` follows the NIRUX theme (a light theme gets a deep shade of its
+accent as the screen). `crt` gives a slight barrel curvature, scanlines
+and a vignette inside the tube's dark bezel; `off` draws sharp square
+pixels. Only what changes is drawn: the screen is kept as text cells and
+only the cells that differ reach the screen, through the CRT only for
+those rectangles. The time and the cursor change on the second and the
+half second, so the lock wakes twice a second (about 0.1 % of a core at
+1920x1200 under a 25 % CPU quota). The screen moves by one font pixel
+every ten minutes against burn-in. Silent. The scene is NIRUKIT's
+(`nirukit::retro::ready`), shared with NIRUSCREENSAVER's `ready` scene,
+so the screensaver turns into the lock without a jump.
+
+Try it without locking: `nirulock --preview` (or the Preview row in
+NIRUSETTINGS' Lock screen section).
 
 ### Music or quotes
 
