@@ -27,6 +27,11 @@ program; if the grabs still cannot be taken it fails and says why.
 the lock screen does (exit 0 accepted, 1 refused, 2 error). NIRUREMOTE uses it
 before it shows an own desktop whose lock could not be confirmed.
 
+`nirulock --boot-look DIR` writes the haxxrain-calm logo (`DIR/logo.png`, one
+pixel a logical pixel) and its colours (`DIR/look.toml`) for the active theme.
+NIRUX gives them to NIRUSPLASH, so GRUB and the boot splash show the logo of
+the lock screen. Nothing is shown or locked.
+
 ## Features
 
 - PAM-only unlock for the process owner; it refuses to start rather than fall

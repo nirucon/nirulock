@@ -14,6 +14,10 @@ git history.
   clock and move it only with the logo. It changes once a minute (with
   reduced motion the lock also wakes for its minute). `show_afk = false`
   leaves it out. NIRUKIT 0.16.0.
+- `nirulock --boot-look DIR` writes the haxxrain-calm logo (`logo.png`)
+  and its colours (`look.toml`) for the active theme, drawn by the same
+  NIRUKIT code as the lock screen: NIRUX passes them to NIRUSPLASH so GRUB
+  and the boot splash show the same logo. Nothing is shown or locked.
 
 ## 0.50.0 (2026-12-19)
 
