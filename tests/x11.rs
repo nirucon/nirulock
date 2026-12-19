@@ -137,6 +137,43 @@ fn popup_with_grabs(c: &x11rb::rust_connection::RustConnection, root: Window) ->
     popup
 }
 
+/// Wait until no NIRULOCK window of an earlier test is on the screen (a
+/// killed lock's supervised child can still be closing): a test that looks
+/// for its own lock must not find that one.
+fn wait_no_lock_window(c: &x11rb::rust_connection::RustConnection, root: Window) {
+    let name = c
+        .intern_atom(false, b"_NET_WM_NAME")
+        .unwrap()
+        .reply()
+        .unwrap()
+        .atom;
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        let mut any = false;
+        for window in c.query_tree(root).unwrap().reply().unwrap().children {
+            let Ok(title) = c
+                .get_property(false, window, name, AtomEnum::ANY, 0, 128)
+                .unwrap()
+                .reply()
+            else {
+                continue;
+            };
+            let viewable = c
+                .get_window_attributes(window)
+                .unwrap()
+                .reply()
+                .map(|a| a.map_state == MapState::VIEWABLE)
+                .unwrap_or(false);
+            any |= title.value == b"NIRULOCK" && viewable;
+        }
+        if !any {
+            return;
+        }
+        assert!(Instant::now() < until, "an earlier lock never went away");
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 fn lock_window(c: &x11rb::rust_connection::RustConnection, root: Window) -> Window {
     let name = c
         .intern_atom(false, b"_NET_WM_NAME")
@@ -382,6 +419,7 @@ fn root_resize_expands_opaque_lock_coverage() {
         .unwrap()
         .check()
         .unwrap();
+    wait_no_lock_window(&c, root);
     let mut lock = Running(
         Command::new(env!("CARGO_BIN_EXE_nirulock"))
             .spawn()
