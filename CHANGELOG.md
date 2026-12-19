@@ -3,6 +3,18 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.51.0 (2026-12-19)
+
+### Added
+
+- haxxrain-calm: a steady line of the time away under the clock,
+  `AFK 00:42` as in afkclock (hours and minutes since the last input,
+  counted as for the other layouts), in the clock's font and the date's
+  dimmer tone, at a fixed place; the other monitors show it under their
+  clock and move it only with the logo. It changes once a minute (with
+  reduced motion the lock also wakes for its minute). `show_afk = false`
+  leaves it out. NIRUKIT 0.16.0.
+
 ## 0.50.0 (2026-12-19)
 
 ### Changed

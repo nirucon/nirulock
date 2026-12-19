@@ -164,6 +164,9 @@ impl Lock {
             (self.cfg.layout == crate::config::Layout::Ready).then_some(&self.cfg.ready);
         let version = ready_settings.and_then(|_| ready::nirux_version());
         let pal = &self.cfg.palette;
+        // haxxrain-calm: the steady time-away line under the clock
+        // (`show_afk = false` leaves it out).
+        let afk_line = calm && self.cfg.show_afk;
         self.haxxrain.screens = screens
             .iter()
             .enumerate()
@@ -201,15 +204,12 @@ impl Lock {
                     } else {
                         haxxrain::Scene::new
                     };
-                    Any::Rain(Box::new(make(
-                        w,
-                        h,
-                        role,
-                        colours.clone(),
-                        Some(font),
-                        seed,
-                        reduced,
-                    )))
+                    let scene = make(w, h, role, colours.clone(), Some(font), seed, reduced);
+                    Any::Rain(Box::new(if afk_line {
+                        scene.with_afk_line()
+                    } else {
+                        scene
+                    }))
                 };
                 ((i32::from(s.x), i32::from(s.y)), scene)
             })
@@ -283,11 +283,14 @@ impl Lock {
                 since
             }
         };
-        let afk = haxxrain::afk_text(haxxrain::now_unix().saturating_sub(since));
+        let away_seconds = haxxrain::now_unix().saturating_sub(since);
+        let afk = haxxrain::afk_text(away_seconds);
+        let away = haxxrain::afk_clock_text(away_seconds);
         let prompt = self.haxxrain_prompt();
         let facts = haxxrain::Facts {
             time: &time,
             afk: &afk,
+            away: &away,
             prompt: Some(&prompt),
         };
         // The clock's facts: the wall clock at `at` (a frame drawn ahead
@@ -410,7 +413,16 @@ impl Lock {
             let local = chrono::Local::now();
             let into =
                 f64::from(local.second()) + f64::from(local.nanosecond() % 1_000_000_000) / 1e9;
-            now + Duration::from_secs_f64((60.0 - into).max(0.05))
+            let mut wait = 60.0 - into;
+            // haxxrain-calm's time-away line turns over a minute after the
+            // last input, not on the clock's minute.
+            if self.cfg.layout == crate::config::Layout::HaxxrainCalm && self.cfg.show_afk {
+                if let Some(since) = self.haxxrain.last_input {
+                    let away = haxxrain::now_unix().saturating_sub(since) % 60;
+                    wait = wait.min((60 - away) as f64 + 0.05);
+                }
+            }
+            now + Duration::from_secs_f64(wait.max(0.05))
         });
     }
 
