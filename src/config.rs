@@ -18,7 +18,7 @@ pub enum Layout {
     Cava,
     /// "NIRUX ascii": the NIRUX banner typed out, the prompt below.
     Ascii,
-    /// NIRUX ascii with the spectrum under it while music plays (default).
+    /// NIRUX ascii with the spectrum under it while music plays.
     AsciiCava,
     /// A C64 demo: a chunky pixel logo over raster bars, a sine scroller.
     Demo,
@@ -40,7 +40,8 @@ pub enum Layout {
     Noir,
     /// NIRUX haxxrain: binary rain behind the chrome NIRUX logo.
     Haxxrain,
-    /// NIRUX haxxrain calm: haxxrain without the decoded bands.
+    /// NIRUX haxxrain calm: haxxrain without the decoded bands (default
+    /// since 0.50.0).
     HaxxrainCalm,
     /// NIRUX afkclock: a big segment clock in dim phosphor, the time away
     /// under it, the logo and the prompt as `haxxrain-calm` has them.
@@ -697,7 +698,7 @@ impl Default for Config {
             rune_font_path: None,
             quote_runes: true,
             font_size: 22.0,
-            layout: Layout::AsciiCava,
+            layout: Layout::HaxxrainCalm,
             visualizer: true,
             visual: crate::visual::Mode::Auto,
             spectrum_source: nirukit::retro::cava::Source::Auto,
@@ -1192,7 +1193,7 @@ mod tests {
     fn defaults_are_sane() {
         let c = Config::default();
         assert_eq!(c.font_size, 22.0);
-        assert_eq!(c.layout, Layout::AsciiCava);
+        assert_eq!(c.layout, Layout::HaxxrainCalm);
         assert!(c.visualizer);
     }
 
@@ -1325,9 +1326,10 @@ mod tests {
         assert!(Layout::HaxxrainCalm.animates() && !Layout::HaxxrainCalm.has_panel());
         assert!(Layout::HaxxrainCalm.keeps_still() && Layout::HaxxrainCalm.is_haxxrain());
         assert!(Layout::Haxxrain.is_haxxrain() && !Layout::Noir.is_haxxrain());
-        // The default stays NIRUX ascii; demo is chosen in lock.toml.
+        // The default is NIRUX haxxrain calm (0.50.0); demo is chosen in
+        // lock.toml.
         let c = |text: &str| Config::from_value(&text.parse().unwrap());
-        assert_eq!(c("").unwrap().layout, Layout::AsciiCava);
+        assert_eq!(c("").unwrap().layout, Layout::HaxxrainCalm);
         let demo = c("layout = \"demo\"").unwrap();
         assert_eq!(demo.layout, Layout::Demo);
         assert_eq!(demo.panel_mode(), crate::visual::Mode::Auto);
@@ -1530,7 +1532,7 @@ mod tests {
         );
         assert!(p.contains("hifi, board, noir"), "{p}");
         // Only the bad key falls back; the good one applies.
-        assert_eq!(cfg.layout, Layout::AsciiCava);
+        assert_eq!(cfg.layout, Layout::HaxxrainCalm);
         assert_eq!(cfg.font_size, 18.0);
     }
 

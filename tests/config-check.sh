@@ -40,7 +40,7 @@ grep -q 'font_size = 2: must be a number from 8 to 400' "$T/err" \
   && ok "it names a value out of range" || bad "no font_size message: $(cat "$T/err")"
 grep -q 'board = .*show_details must be true or false' "$T/err" \
   && ok "it names a bad value in a table" || bad "no board message: $(cat "$T/err")"
-grep -q '^layout: ascii-cava$' "$T/out" \
+grep -q '^layout: haxxrain-calm$' "$T/out" \
   && ok "the description shows the default for the bad key" || bad "no description: $(cat "$T/out")"
 
 printf 'layout = "noir"\nlayuot = "demo"\n' > "$CONF"

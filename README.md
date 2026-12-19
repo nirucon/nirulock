@@ -37,7 +37,7 @@ before it shows an own desktop whose lock could not be confirmed.
   (`[SE] password:`) when more than one layout is configured.
 - Real XKB input via libxkbcommon (dead keys, AltGr, keypad, compose), loaded
   at run time with a built-in fallback.
-- Twenty layouts: `ascii-cava` (default, "NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `haxxrain-calm` (the same without the bands of text), `afkclock` (a big phosphor segment clock with the time away, silent), `ready` (an 8-bit home computer start screen with the password as a BASIC prompt, silent), `cava`, `minimal`, `terminal`, `runic` and `corner`.
+- Twenty layouts: `haxxrain-calm` (default since 0.50.0, see below), `ascii-cava` ("NIRUX ascii" with the spectrum), `ascii`, `demo` (a C64 demo: chunky pixel logo, raster bars, sine scroller), `attract` (a C64 shoot 'em up that plays itself, like an arcade game's attract mode), `satie` (a C64 loading screen of Erik Satie, with his Gymnopedie), `jussi` (a 1950s radio broadcast with Jussi Björling, with O helga natt), `bbs` (NIRUX BBS, a dial-up bulletin board in ANSI art, with a modem handshake), `hacker` (the NIRUX intrusion console, a retro hacker's terminal left running), `hifi` (a 1970s hi-fi rack whose VU needles follow the music), `board` (a split-flap departure board), `noir` (a 1940s film noir room in the rain), `haxxrain` (NIRUX haxxrain: binary rain behind the chrome NIRUX logo, silent), `haxxrain-calm` (the same without the bands of text), `afkclock` (a big phosphor segment clock with the time away, silent), `ready` (an 8-bit home computer start screen with the password as a BASIC prompt, silent), `cava`, `minimal`, `terminal`, `runic` and `corner`.
 - `visual = "auto"`: CAVA spectrum only while music plays, otherwise rotating
   quotes; CAVA and audio monitoring stop completely with the display off.
 - Password-length hiding with `prompt_echo = "pulse"`.
@@ -146,7 +146,7 @@ Choose one with `layout`:
 
 | Layout | Composition |
 |---|---|
-| `ascii-cava` | Default. "NIRUX ascii": the NIRUX banner typed out slowly on every monitor with "A MINIMAL X11 DESKTOP" and a blinking block cursor under it; on the prompt monitor the CAVA spectrum (as wide as the banner) while music plays, then the clock, prompt and away time |
+| `ascii-cava` | "NIRUX ascii": the NIRUX banner typed out slowly on every monitor with "A MINIMAL X11 DESKTOP" and a blinking block cursor under it; on the prompt monitor the CAVA spectrum (as wide as the banner) while music plays, then the clock, prompt and away time |
 | `ascii` | The same without the spectrum |
 | `demo` | A Commodore 64 demo on every monitor: a big chunky NIRUX logo wobbling over moving raster bars and a starfield, and a sine scroller along the bottom with the time, the away time, the tune and a quote; the clock, prompt and away time in the calm black middle of the prompt monitor |
 | `attract` | An arcade cabinet in attract mode: NIRUX RAID, an original C64 style shoot 'em up, plays itself in a framed playfield (title, high scores, a game, GAME OVER, again); the clock, prompt and away time on black below it |
@@ -158,7 +158,7 @@ Choose one with `layout`:
 | `board` | A split-flap departure board: the date and clock, AWAY SINCE, NOW PLAYING, NEXT (your next meeting from NIRUBAR's calendars) and a quote, the letters falling in a short cascade when a row changes; only times and generic words by default (`[board]`); the prompt below |
 | `noir` | A 1940s film noir room in black and white: rain runs down the window, the blinds throw their stripes on the wall, now and then a passing car's lights sweep across, and a quote is typed out on the wall; film grain and a soft vignette; silent unless `[noir] rain_sound = true`; the prompt below |
 | `haxxrain` | NIRUX haxxrain: binary rain whose bits are real ASCII (NIRUX, A MINIMAL X11 DESKTOP, the time away such as AFK 17 MIN) in the theme's accent behind the chrome NIRUX logo; now and then a band of the rain resolves into plain text that glides by; the password field, clock and date under the logo in the retro font; no sound at all |
-| `haxxrain-calm` | NIRUX haxxrain calm: `haxxrain` without the bands of text gliding by; the rain, the logo, and the clock, date and password field under it; the other monitors show the clock under the logo; no sound at all |
+| `haxxrain-calm` | Default (since 0.50.0). NIRUX haxxrain calm: `haxxrain` without the bands of text gliding by; the rain, the logo, and the clock, date and password field under it; the other monitors show the clock under the logo; no sound at all |
 | `afkclock` | NIRUX afkclock: a big segment clock (HH:MM) in dim phosphor with scanlines and faint unlit segments, the colon blinking, the time away under it (AFK 00:42), then the chrome NIRUX logo and the prompt; styles `vfd`, `amber`, `flip` (split-flap cards) and `accent` in `[afkclock]`; draws only what changes; no sound at all |
 | `ready` | NIRUX ready: an 8-bit home computer start screen: a wide border in the theme's accent, the NIRUX logo in block graphics, `**** NIRUX BASIC V0.15 ****`, `READY.`, a program that prints the time every second and the time away, and the password as a BASIC prompt (`LOGIN`, `PASSWORD?` with a blinking block cursor, `?SYNTAX ERROR` when it is wrong); colours, border and CRT look in `[ready]`; no sound at all |
 | `cava` | Large clock above the spectrum or a quote; lock state, away time and prompt below |
@@ -245,8 +245,8 @@ software X server (Xvfb, the worst case) at 1920x1080 the lock used about 1 %
 of one core and the X server about 4 %; with a GPU-accelerated X server the
 server's part is much smaller. Very large screens (4K) drop to as low as 15
 frames a second to stay frugal. With the display off (DPMS) nothing is drawn
-at all. The other layouts stay as they were; `ascii-cava` is still the
-default.
+at all. The other layouts stay as they were. Since 0.50.0 the default
+layout is `haxxrain-calm`.
 
 ### The attract layout
 
@@ -832,7 +832,7 @@ Settings live in `~/.config/niruui/lock.toml` (XDG respected); see
 [config.example.toml](config.example.toml).
 
 ```toml
-layout = "ascii-cava"      # ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, haxxrain-calm, cava, minimal, terminal, runic, corner
+layout = "haxxrain-calm"   # haxxrain-calm (default), ascii-cava, ascii, demo, attract, satie, jussi, bbs, hacker, hifi, board, noir, haxxrain, afkclock, ready, cava, minimal, terminal, runic, corner
 visualizer = true
 visual = "auto"            # auto, music, cava, quotes, none
 quotes = ["*"]             # collections by name; * and ? patterns

@@ -3,6 +3,19 @@
 Releases before 0.22.0 are described in their GitHub release notes and the
 git history.
 
+## 0.50.0 (2026-12-19)
+
+### Changed
+
+- **haxxrain-calm is the default layout.** A lock.toml without `layout`
+  (or a new installation) now shows NIRUX haxxrain calm: the binary rain,
+  the chrome NIRUX logo and the clock, date and password field under it,
+  silent and frugal (MIT-SHM, only what changes). `ascii-cava` ("NIRUX
+  ascii" with the spectrum), the default until 0.49, is still there:
+  `layout = "ascii-cava"`. A key with a value that cannot be used now falls
+  back to `haxxrain-calm`. config.example.toml, the README and the tests
+  follow (`tests/resource-check.sh` names `ascii-cava` for its banner case).
+
 ## 0.49.0 (2026-12-16)
 
 ### Added

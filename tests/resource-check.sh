@@ -143,11 +143,11 @@ sleep 2
 [ ! -e "$quotes/stoic-sv.txt" ] || fail "a deleted collection was recreated"
 printf 'PASS: without music the panel shows quotes and CAVA never starts\n'
 
-# The default layout, ascii-cava, without a sound server: no CAVA and no
-# quote collections, the banner typed and then only the cursor blinking
-# (at most two distinct frames), at idle CPU.
+# The ascii-cava layout (the default before 0.50.0) without a sound
+# server: no CAVA and no quote collections, the banner typed and then only
+# the cursor blinking (at most two distinct frames), at idle CPU.
 kill "$LOCK"; wait "$LOCK" 2>/dev/null || :; LOCK=
-rm -f "$TEST/config/niruui/lock.toml"
+printf 'layout = "ascii-cava"\n' > "$TEST/config/niruui/lock.toml"
 PULSE_SERVER=unix:$TEST/no-server "$BIN" > "$TEST/lock-ascii.log" 2>&1 & LOCK=$!
 sleep 9
 kill -0 "$LOCK" || { cat "$TEST/lock-ascii.log"; exit 1; }

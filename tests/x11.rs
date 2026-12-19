@@ -637,7 +637,8 @@ fn text_is_centred_by_its_ink_and_the_entry_never_moves() {
         std::env::temp_dir().join(format!("nirulock-x11-layout-{}", std::process::id()));
     std::fs::create_dir_all(directory.join("config/niruui")).unwrap();
     // The cava layout without a panel: only text, so every ink band is a
-    // line of text. (The default, ascii-cava, draws the banner.)
+    // line of text. (The default, haxxrain-calm, draws the rain and the
+    // logo.)
     std::fs::write(
         directory.join("config/niruui/lock.toml"),
         "layout = \"cava\"\nvisual = \"none\"\n",
