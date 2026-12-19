@@ -44,7 +44,7 @@ export PULSE_SERVER="unix:$T/no-such-server" PIPEWIRE_REMOTE="$T/no-such-server"
 unset NIRULOCK_REASON
 mkdir -p "$HOME" "$XDG_CONFIG_HOME/niruui" "$XDG_STATE_HOME"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
-echo 'visual = "quotes"' > "$XDG_CONFIG_HOME/niruui/lock.toml"
+printf 'layout = "ascii-cava"\nvisual = "quotes"\n' > "$XDG_CONFIG_HOME/niruui/lock.toml"
 
 SOCKET="$XDG_RUNTIME_DIR/nirunotify-$(id -u).sock"
 python3 - "$SOCKET" "$T/requests" <<'PY' &

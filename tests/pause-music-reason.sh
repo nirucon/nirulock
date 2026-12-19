@@ -67,7 +67,7 @@ export PATH="$T/bin:$PATH"
 
 config() {
   {
-    echo 'visual = "quotes"'
+    printf 'layout = "ascii-cava"\nvisual = "quotes"\n'
     echo '[pause_music]'
     echo 'enabled = true'
     [ -z "$1" ] || echo "on = $1"
@@ -142,11 +142,11 @@ lock silent "" --reason manual
 # Since 0.30.0 the music is on by default: no [pause_music] table at all
 # plays for a manual lock and stays silent for the others; enabled = false
 # turns it off.
-echo 'visual = "quotes"' > "$XDG_CONFIG_HOME/niruui/lock.toml"
+printf 'layout = "ascii-cava"\nvisual = "quotes"\n' > "$XDG_CONFIG_HOME/niruui/lock.toml"
 lock music  "" --reason manual
 lock silent "" --reason idle
 lock silent "" --reason suspend
-printf 'visual = "quotes"\n[pause_music]\nenabled = false\n' > "$XDG_CONFIG_HOME/niruui/lock.toml"
+printf 'layout = "ascii-cava"\nvisual = "quotes"\n[pause_music]\nenabled = false\n' > "$XDG_CONFIG_HOME/niruui/lock.toml"
 lock silent "" --reason manual
 
 # Esc still stops the music for the rest of the lock and keeps it locked.
@@ -190,7 +190,7 @@ exec sleep 120
 EOF
 chmod 755 "$T/bin/pw-play"
 {
-  echo 'visual = "quotes"'
+  printf 'layout = "ascii-cava"\nvisual = "quotes"\n'
   echo '[pause_music]'
   echo 'enabled = true'
   echo "folder = \"$T/ogg\""

@@ -13,8 +13,12 @@ git history.
   silent and frugal (MIT-SHM, only what changes). `ascii-cava` ("NIRUX
   ascii" with the spectrum), the default until 0.49, is still there:
   `layout = "ascii-cava"`. A key with a value that cannot be used now falls
-  back to `haxxrain-calm`. config.example.toml, the README and the tests
-  follow (`tests/resource-check.sh` names `ascii-cava` for its banner case).
+  back to `haxxrain-calm`. Like every haxxrain layout it is completely
+  silent: no pause music on a manual lock and no typing click; a layout
+  with sound (`ascii-cava`, `cava`, ...) brings them back. config.example.toml,
+  the README and the tests follow (`tests/resource-check.sh`,
+  `tests/pause-music-reason.sh` and `tests/typing-sound.sh` name
+  `ascii-cava` for the cases that need its banner or its sound).
 
 ## 0.49.0 (2026-12-16)
 
