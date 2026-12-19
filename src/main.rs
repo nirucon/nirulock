@@ -2222,8 +2222,34 @@ fn prompt_line(hostname: &str, word: &str) -> String {
     }
 }
 
+/// `--boot-look DIR`: the logo and the colours of haxxrain-calm for the
+/// boot look, from the theme as the lock has it. 0: written, 1: an error.
+fn boot_look(dir: &std::path::Path) -> i32 {
+    let (cfg, _) = config::Config::load_checked();
+    let colours = nirukit::retro::haxxrain::Colours::new(&cfg.palette, cfg.warning);
+    let write = || -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)?;
+        std::fs::write(dir.join("logo.png"), colours.logo_png(1))?;
+        std::fs::write(
+            dir.join("look.toml"),
+            format!(
+                "# The haxxrain-calm boot look, written by NIRULOCK {}.\n{}",
+                env!("CARGO_PKG_VERSION"),
+                colours.boot_look_toml()
+            ),
+        )
+    };
+    match write() {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("nirulock: --boot-look {}: {e}", dir.display());
+            1
+        }
+    }
+}
+
 const USAGE: &str =
-    "Usage: nirulock [--lock] [--reason REASON] | --preview [--config-file PATH] | --check-password | --version | --config | --help
+    "Usage: nirulock [--lock] [--reason REASON] | --preview [--config-file PATH] | --check-password | --boot-look DIR | --version | --config | --help
 
   --preview        show the lock screen's layout in an ordinary window, with
                    the settings in PATH (a complete lock.toml) or the usual
@@ -2238,6 +2264,11 @@ const USAGE: &str =
                    2: error. Nothing is shown or locked. NIRUREMOTE uses it
                    for a desktop whose lock could not be confirmed.
 
+  --boot-look DIR  write the haxxrain-calm look for the boot (NIRUSPLASH):
+                   DIR/logo.png, the chrome NIRUX logo one pixel a logical
+                   pixel, and DIR/look.toml, its colours, both from the
+                   theme as the lock has it. Nothing is shown or locked.
+
   --reason REASON  why the screen is locked: manual, idle, suspend, script or
                    session (also read from NIRULOCK_REASON; the argument wins).
                    [pause_music] plays only for the reasons in pause_music.on,
@@ -2250,6 +2281,8 @@ enum Command {
     Config,
     Help,
     CheckPassword,
+    /// `--boot-look DIR`.
+    BootLook(String),
     /// `--preview`, with the `--config-file` path if one was given.
     Preview(Option<String>),
     /// Lock, with the `--reason` argument if one was given.
@@ -2264,6 +2297,14 @@ fn parse_args(args: &[String]) -> std::result::Result<Command, String> {
         Some("--config") if args.len() == 1 => return Ok(Command::Config),
         Some("--help" | "-h") if args.len() == 1 => return Ok(Command::Help),
         Some("--check-password") if args.len() == 1 => return Ok(Command::CheckPassword),
+        Some("--boot-look") => {
+            return match &args[1..] {
+                [dir] if !dir.is_empty() && !dir.starts_with("--") => {
+                    Ok(Command::BootLook(dir.clone()))
+                }
+                _ => Err("--boot-look takes one directory".into()),
+            }
+        }
         Some("--preview") => {
             return match &args[1..] {
                 [] => Ok(Command::Preview(None)),
@@ -2311,6 +2352,7 @@ fn main() {
         Command::Version => println!("NIRULOCK {}", env!("CARGO_PKG_VERSION")),
         Command::Help => println!("{USAGE}"),
         Command::CheckPassword => std::process::exit(check_password()),
+        Command::BootLook(dir) => std::process::exit(boot_look(std::path::Path::new(&dir))),
         Command::Preview(path) => std::process::exit(preview_here(path.as_deref())),
         Command::Config => {
             // Exits 1 when a key has a value that cannot be used: a lock
@@ -2657,6 +2699,12 @@ mod tests {
         );
         assert_eq!(parse_args(&args(&["--version"])), Ok(Command::Version));
         assert_eq!(parse_args(&args(&["--config"])), Ok(Command::Config));
+        assert_eq!(
+            parse_args(&args(&["--boot-look", "/tmp/look"])),
+            Ok(Command::BootLook("/tmp/look".into()))
+        );
+        assert!(parse_args(&args(&["--boot-look"])).is_err());
+        assert!(parse_args(&args(&["--boot-look", "a", "b"])).is_err());
         assert_eq!(parse_args(&args(&["--help"])), Ok(Command::Help));
         assert_eq!(
             parse_args(&args(&["--check-password"])),
