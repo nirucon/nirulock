@@ -230,8 +230,8 @@ source = "git+https://github.com/nirucon/nirufont?tag=v0.1.0#5a1d22797073af51c67
 
 [[package]]
 name = "nirukit"
-version = "0.15.0"
-source = "git+https://github.com/nirucon/nirukit?tag=v0.15.0#a57287b55b443f8e2f0c9074fb5efbff61b66fdf"
+version = "0.16.0"
+source = "git+https://github.com/nirucon/nirukit?tag=v0.16.0#237f266ccd94bd1d28b4ca3f2bf4776079f5a4a2"
 dependencies = [
  "ab_glyph",
  "chrono",
