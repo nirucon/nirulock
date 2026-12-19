@@ -290,7 +290,6 @@ impl Lock {
         let facts = haxxrain::Facts {
             time: &time,
             afk: &afk,
-            away: &away,
             prompt: Some(&prompt),
         };
         // The clock's facts: the wall clock at `at` (a frame drawn ahead
@@ -336,7 +335,10 @@ impl Lock {
                 scene.redraw_all();
             }
             let rects = match scene {
-                Any::Rain(scene) => scene.update(t, &facts),
+                Any::Rain(scene) => {
+                    scene.set_away(&away);
+                    scene.update(t, &facts)
+                }
                 Any::Clock(scene) => {
                     let prompt = (scene.role() == haxxrain::Role::Prompt).then_some(&prompt);
                     let f = afkclock::Facts {
